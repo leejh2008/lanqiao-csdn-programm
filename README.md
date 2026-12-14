@@ -1,4 +1,4 @@
-<h1 align="center">你好，我是 lijinhong 👋</h1>
+<h1 align="center">你好，我是 lijinhong 李锦鸿👋</h1>
 
 <p align="center">
   <img src="https://readme-typing-svg.demolab.com?font=Fira+Code\\\&size=22\\\&pause=1000\\\&center=true\\\&width=620\\\&lines=Java+学习者;热爱算法与数据结构;用+Swing+做过棋类游戏与画图板;【求职+/+实习意向】" alt="typing" />
@@ -6,7 +6,7 @@
 
 ## 🧑‍💻 关于我
 
-* 🎓 【学校 / 专业 / 年级】
+* 🎓 我是一名大一软件工程专业的在读学生 未来考虑AI全栈方向 正在坚持打基础哦~
 * 💻 主要语言 **Java**，同时用 **C** 练习指针、链表等底层知识
 * 🧩 持续在洛谷、蓝桥杯方向刷题，并整理成笔记
 * ✍️ CSDN：https://blog.csdn.net/2602\_96488057?spm=1000.2115.3001.5343

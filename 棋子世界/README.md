@@ -75,6 +75,16 @@ javac --release 8 -encoding UTF-8 -d classes $(find src -name "*.java")
 java -cp classes qizishijie.Main
 ```
 
+> 以上编译运行命令都要在 `棋子世界` 根目录下执行（网页静态资源 `web/` 按当前工作目录查找，在别的目录启动会 404）。
+
+### 方式三：用 VS Code 运行（无需 IDEA）
+
+1. 安装 JDK 8 或以上（推荐 Eclipse Temurin 17 / Microsoft OpenJDK），装完终端执行 `java -version` 能出版本号；
+2. VS Code 打开 `棋子世界` 整个文件夹（不要只打开 `src`）；
+3. 只想运行：终端里执行 `java -jar 棋子世界.jar`（仓库内 jar 为最新构建，也可直接双击 `启动棋子世界.bat`）；
+4. 想从源码运行 / 调试：在扩展商店安装 **Extension Pack for Java**，打开 `src/qizishijie/Main.java` 点 `main` 上方的 Run；
+5. 想让自动隧道优先用较快的 tunnelmole：装 Node.js 后在 `tools/tunnelmole` 里执行 `npm install`；不装也能运行，会自动退回后面的隧道。
+
 ### 跨外网访问（全自动，无需手动开隧道）
 
 启动服务后会自动建立公网隧道，**不需要再双击 `开公网隧道.bat`**：

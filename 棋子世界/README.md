@@ -13,7 +13,9 @@
 | 人机对战 | 简单 / 普通 / 困难三档；玩家可选执先手或后手 |
 | 同屏双人 | 一台设备轮流落子，不需要网络 |
 | AI 提示 | 服务端计算建议着法并在棋盘上标出；**联网时需对方同意** |
-| 分棋种计时 | 象棋 / 国象 / 跳棋 / 五子棋：总时 10 分钟 + 每步 5 秒；围棋：总时 15 分钟 + 3 次 30 秒读秒；超时判负 |
+| 对局时长 | 由发起人在开局设置中选择：5 / 10 / 15 / 30 / 60 分钟（围棋 15 / 30 / 60 分钟）；棋类每步 +5 秒，围棋 3 次 30 秒读秒 |
+| 单步限时 | 每步最多思考 **90 秒**，超过判负（围棋读秒阶段按每步 30 秒）；每步第 30 / 60 秒弹窗 + 铃声提醒，状态栏实时显示本步已用与剩余时间 |
+| 背景音乐 | 对局页右下角「音乐」小窗：开关与音量可调，轻柔古筝循环（浏览器实时合成，无需音频文件） |
 | 实时同步 | SSE 长连接推送，落子、回合、计时、结果、申请弹窗即时到达 |
 | 对局操作 | 提示、悔棋（联网需对方同意）、求和、认输、停一手（围棋）、再来一局、棋谱记录 |
 | 响应式界面 | 国风宣纸 + 木纹棋盘，适配桌面与手机竖屏 |
@@ -46,11 +48,12 @@
 java -jar 棋子世界.jar
 ```
 
-Windows 也可以双击 `启动棋子世界.bat`。启动后控制台会打印：
+Windows 也可以双击 `启动棋子世界.bat`。启动后控制台会打印本机与局域网地址，并在约 10–20 秒后自动打印公网地址：
 
 ```
 本机访问：http://localhost:8080
 局域网访问：http://192.168.x.x:8080
+公网地址：https://xxxx-ip-0-0-0-0.tunnelmole.net   （自动建立，无需手动开隧道）
 ```
 
 端口默认 8080，被占用时自动往后试到 8090。
@@ -72,19 +75,30 @@ javac --release 8 -encoding UTF-8 -d classes $(find src -name "*.java")
 java -cp classes qizishijie.Main
 ```
 
-### 跨外网访问
+### 跨外网访问（全自动，无需手动开隧道）
 
-保持 Java 服务窗口不要关闭，双击 `开公网隧道.bat`（需要本机安装 cloudflared）。等十几秒，黑窗口出现：
+启动服务后会自动建立公网隧道，**不需要再双击 `开公网隧道.bat`**：
 
-```
-https://xxxx-xxxx.trycloudflare.com
-```
+1. 控制台约 10–20 秒后打印「公网地址」；
+2. 首页顶部也会出现「公网入口」条，点【复制】即可发给对方；
+3. 联网房间的邀请链接和「复制邀请链接」按钮会自动使用公网地址。
 
-把这个地址发给对方即可，任何网络（4G/5G、其他 WiFi）都能打开。
+按以下顺序自动尝试，谁先成功用谁：
 
-- 如果服务端口不是 8080，把端口作为参数传给脚本：`开公网隧道.bat 8081`。
-- 临时隧道地址每次启动都会变，关闭黑窗口即断开；刚生成时可能需要等 1–2 分钟 DNS 才生效。
-- 同一 WiFi 下直接用控制台打印的 `http://192.168.x.x:8080` 更快。
+| 顺序 | 服务 | 说明 |
+|---|---|---|
+| 1 | tunnelmole（本地 Node 客户端） | `https://xxx-ip-x-x-x-x.tunnelmole.net`，HTTPS、无提示页、无需点 Enter；需本机装有 Node.js 且已安装 `tools/tunnelmole` 依赖，没有则自动跳过 |
+| 2 | cloudflared 快速隧道 | `https://xxx.trycloudflare.com`，HTTPS、无提示页；但共享宽带 / 校园网出口 IP 容易被 Cloudflare 限流（429），会自动跳过 |
+| 3 | pinggy.io（SSH） | `https://xxx.free.pinggy.net`，对方**首次打开需点一次 Enter site**；免费隧道约 60 分钟后自动重连并更换网址 |
+| 4 | localhost.run（SSH） | 最后兜底，免费线路较慢 |
+
+- 启用 tunnelmole 需要在 `tools/tunnelmole` 下安装依赖（仓库不收录 `node_modules`）：`cd tools/tunnelmole && npm install`（国内可加 `--registry=https://registry.npmmirror.com`）；未安装或无 Node.js 时自动跳过。
+- 使用 pinggy 时，邀请链接下方会写明「首次打开需点一次 Enter site」，对方点一下即可进入。
+- 同一 WiFi 下直接用控制台打印的 `http://192.168.x.x:8080` 更快，不依赖隧道。
+- 只想本机 / 局域网玩：`java -jar 棋子世界.jar --no-tunnel`（或设环境变量 `QZ_NO_TUNNEL=1`）。
+- 启动时如果自动隧道失败，可稍后重启程序重试；`开公网隧道.bat` 保留作为手动备用（需要 cloudflared，默认 8080，可传端口参数）。
+- 状态接口 `GET /api/health` 会返回 `tunnel.status / url / provider / note`，前端据此显示公网入口。
+- 免费隧道地址不固定：重启服务、断网或隧道服务回收后都会换新地址，以控制台或「邀请对局」里显示的为准。
 
 ## 怎么玩
 
@@ -100,6 +114,8 @@ https://xxxx-xxxx.trycloudflare.com
    - **认输 / 求和 / 再来一局**：按提示确认即可。
 
 ### 规则与计时速查
+
+> 发起人开局时可选总时长（默认棋类 10 分钟、围棋 15 分钟）；所有棋种每步最多思考 90 秒，超时判负，每步第 30 / 60 秒有弹窗与铃声提醒。
 
 | 棋种 | 先手 | 计时 | 胜负与和棋 |
 |---|---|---|---|
@@ -131,12 +147,14 @@ https://xxxx-xxxx.trycloudflare.com
 │       ├── Room.java             房间状态与快照
 │       ├── RoomManager.java      房间管理、状态机、计时、AI 调度、SSE 广播
 │       ├── SseClient.java        SSE 消息队列
+│       ├── Tunnel.java           启动时自动建立公网隧道（tunnelmole → cloudflared → pinggy → localhost.run）
 │       └── Server.java           HTTP 接口 + 静态资源 + SSE 推送
 ├── web/                          前端（原生 HTML / CSS / ES Module + Canvas）
 │   ├── index.html
 │   ├── css/style.css
-│   └── js/{main,home,game,render,net,ui,games}.js
+│   └── js/{main,home,game,render,net,ui,games,share,music}.js
 ├── tests/                        规则 / 服务端 / 浏览器端到端测试
+├── tools/tunnelmole/             首选隧道客户端（package.json，依赖需 npm install）
 ├── screenshots/                  界面截图
 ├── 开发日志-棋子世界.md
 ├── 启动棋子世界.bat

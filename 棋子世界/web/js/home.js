@@ -1,6 +1,7 @@
 import { GAMES, GAME_ORDER, colorLabel } from './games.js';
 import { api, saveSession } from './net.js';
-import { openModal, closeModal, toast, escapeHtml } from './ui.js';
+import { openModal, closeModal, toast } from './ui.js';
+import { openInviteDialog } from './share.js';
 
 function previewSvg(id) {
   if (id === 'gomoku') {
@@ -88,7 +89,7 @@ function gameCardsHtml() {
 }
 
 export function renderHome(root, navigate) {
-  document.title = '棋子世界 · 五方棋境';
+  document.title = '棋子世界 · 五种棋在线对弈';
   root.innerHTML = `
   <nav class="site-nav">
     <div class="nav-inner">
@@ -99,36 +100,40 @@ export function renderHome(root, navigate) {
           <div class="brand-sub">FIVE REALMS OF CHESS</div>
         </div>
       </a>
-      <div class="nav-links">
-        <button type="button" class="nav-link" data-scroll="games">五种棋</button>
-        <button type="button" class="nav-link" data-scroll="how">玩法说明</button>
-        <a href="https://github.com/leejh2008/lanqiao-csdn-programm" target="_blank" rel="noopener">GitHub</a>
+      <div class="nav-actions">
+        <button type="button" class="btn btn-nav-ghost" data-join>加入房间</button>
+        <button type="button" class="btn btn-nav-primary" data-invite>邀请对局</button>
       </div>
-      <div class="nav-tag">Java 服务端 · 实时对战</div>
     </div>
   </nav>
 
+  <aside class="side-dock" aria-label="页面导航">
+    <button type="button" class="dock-item" data-scroll="games"><i>棋</i><span>五种棋</span></button>
+    <button type="button" class="dock-item" data-scroll="how"><i>卷</i><span>玩法</span></button>
+    <a class="dock-item" href="https://github.com/leejh2008/lanqiao-csdn-programm" target="_blank" rel="noopener"><i>源</i><span>源码</span></a>
+  </aside>
+
   <header class="hero">
     <div class="hero-inner">
-      <div>
-        <div class="eyebrow rise">QÍ ZǏ SHÌ JIÈ · 五方棋境</div>
+      <div class="hero-copy">
+        <div class="eyebrow rise">五子棋 · 中国象棋 · 国际象棋 · 围棋 · 国际跳棋</div>
         <h1 class="rise rise-1">棋子<em>世界</em></h1>
-        <p class="hero-sub rise rise-2">五种棋，一张链接。五子棋、中国象棋、国际象棋、围棋、国际跳棋——联网对战、人机对弈、AI 提示与分棋种计时，都收在这一方棋盘里。</p>
+        <p class="hero-sub rise rise-2">一方棋盘，五种棋。与好友实时在线对弈，或与 AI 切磋；每一步都有计时，需要时还能请求提示，让对局更从容。</p>
         <div class="hero-actions rise rise-3">
-          <button type="button" class="btn btn-gold" data-scroll="games">开始对弈</button>
-          <button type="button" class="btn btn-ghost" data-scroll="how">看看怎么玩</button>
+          <button type="button" class="btn btn-gold btn-lg" data-scroll="games">开始对弈</button>
+          <button type="button" class="btn btn-ghost btn-lg" data-join>加入房间</button>
         </div>
         <div class="hero-stats rise rise-3">
           <div class="hero-stat"><b>5</b><span>种棋</span></div>
           <div class="hero-stat"><b>3</b><span>种模式</span></div>
           <div class="hero-stat"><b>3</b><span>档 AI</span></div>
-          <div class="hero-stat"><b>SSE</b><span>毫秒级推送</span></div>
+          <div class="hero-stat"><b>实时</b><span>对局同步</span></div>
         </div>
       </div>
       <div class="hero-visual">
-        <div class="float-card one"><b>实时同步</b>SSE 推送 · 落子即到</div>
-        <div class="float-card two"><b>AI 提示</b>对方同意才显示</div>
-        <div class="float-card three"><b>分棋种计时</b>加秒 / 读秒</div>
+        <div class="float-card one"><b>实时同步</b>落子即达 · 双端一致</div>
+        <div class="float-card two"><b>智能提示</b>经同意后显示建议</div>
+        <div class="float-card three"><b>分棋种计时</b>加秒制 / 读秒制</div>
         <div class="hero-board">
           <div class="hero-stone b" style="left:87px;top:47px"></div>
           <div class="hero-stone w" style="left:167px;top:87px"></div>
@@ -146,10 +151,10 @@ export function renderHome(root, navigate) {
     <section class="section" id="games">
       <div class="section-head">
         <div>
-          <span class="eyebrow-dark">CHOOSE YOUR BOARD</span>
-          <h2>择一棋，落一子</h2>
+          <span class="eyebrow-dark">FIVE GAMES</span>
+          <h2>选一种棋，开始对弈</h2>
         </div>
-        <p>每个棋种都是完整规则：合法走子校验、胜负与和棋判定、AI 提示和分棋种计时，联网对局由服务端统一裁决。</p>
+        <p>点击棋种即可开局，联网对战、人机对战、同屏双人都支持。</p>
       </div>
       <div class="games-grid">${gameCardsHtml()}</div>
     </section>
@@ -157,36 +162,36 @@ export function renderHome(root, navigate) {
     <section class="section" id="how">
       <div class="section-head">
         <div>
-          <span class="eyebrow-dark">HOW IT WORKS</span>
-          <h2>三步开局，链接即房间</h2>
+          <span class="eyebrow-dark">HOW TO PLAY</span>
+          <h2>三步开始对局</h2>
         </div>
-        <p>不用注册、不用安装。选棋种、选模式，把链接发给对方，点开就能下。</p>
+        <p>无需注册，无需安装，浏览器打开即可对弈。</p>
       </div>
       <div class="how-grid">
         <div class="how-card">
           <div class="how-num">壹</div>
           <div class="how-icon">棋</div>
-          <h4>选棋种与模式</h4>
-          <p>五种棋任选其一。可以创建联网房间邀请对方，也可以直接和 AI 对弈，或者同屏双人轮流落子。</p>
+          <h4>选择棋种与模式</h4>
+          <p>五种棋任选其一：邀请好友联网对弈、与 AI 过招，或同屏轮流落子。</p>
         </div>
         <div class="how-card">
           <div class="how-num">贰</div>
-          <div class="how-icon">链</div>
-          <h4>分享链接或房间码</h4>
-          <p>联网房间会生成一条邀请链接和 6 位房间码。对方打开链接、填个昵称就入座；掉线了刷新页面即可重连。</p>
+          <div class="how-icon">邀</div>
+          <h4>邀请或加入房间</h4>
+          <p>创建房间后点击「邀请对局」复制链接发给好友；也可在首页输入 6 位房间码直接加入。</p>
         </div>
         <div class="how-card">
           <div class="how-num">叁</div>
-          <div class="how-icon">时</div>
-          <h4>对弈、提示与计时</h4>
-          <p>棋步、回合、结果实时同步。点“我要提示”要经对方同意；超时判负，围棋主时用完进入读秒。</p>
+          <div class="how-icon">弈</div>
+          <h4>对弈与辅助</h4>
+          <p>落子、计时与结果实时同步。需要建议时点击「提示」，联网对局需经对方同意后显示。</p>
         </div>
       </div>
       <div class="feature-strip">
-        <div class="feature-item"><i>⚡</i><div><b>SSE 实时推送</b><span>状态一变即推送，不靠轮询</span></div></div>
-        <div class="feature-item"><i>✦</i><div><b>三档 AI</b><span>简单 / 普通 / 困难，提示固定快速</span></div></div>
-        <div class="feature-item"><i>◷</i><div><b>分棋种计时</b><span>10 分 + 5 秒 / 围棋 3 次读秒</span></div></div>
-        <div class="feature-item"><i>✓</i><div><b>规则服务端裁决</b><span>合法走子、胜负和棋都有校验</span></div></div>
+        <div class="feature-item"><i>⚡</i><div><b>实时同步</b><span>落子与计时双端一致</span></div></div>
+        <div class="feature-item"><i>✦</i><div><b>三档 AI</b><span>简单 / 普通 / 困难</span></div></div>
+        <div class="feature-item"><i>◷</i><div><b>分棋种计时</b><span>加秒制与读秒制</span></div></div>
+        <div class="feature-item"><i>✓</i><div><b>自动判胜负</b><span>胜负与和棋自动生效</span></div></div>
       </div>
     </section>
   </main>
@@ -197,12 +202,11 @@ export function renderHome(root, navigate) {
         <div class="seal">棋</div>
         <div>
           <div class="brand-name">棋子世界</div>
-          <div class="brand-sub" style="color:rgba(246,240,226,.55)">JAVA CORE · WEB FRONT</div>
+          <div class="brand-sub" style="color:rgba(246,240,226,.55)">五种棋在线对弈</div>
         </div>
       </div>
       <div class="footer-note">
-        李锦鸿 · 软件工程课程设计 · 2026<br>
-        源码：<a href="https://github.com/leejh2008/lanqiao-csdn-programm" target="_blank" rel="noopener">github.com/leejh2008/lanqiao-csdn-programm</a>
+        源码地址：<a href="https://github.com/leejh2008/lanqiao-csdn-programm" target="_blank" rel="noopener">github.com/leejh2008/lanqiao-csdn-programm</a>
       </div>
     </div>
   </footer>`;
@@ -212,6 +216,12 @@ export function renderHome(root, navigate) {
       const target = document.getElementById(btn.getAttribute('data-scroll'));
       if (target) target.scrollIntoView({ behavior: 'smooth', block: 'start' });
     });
+  });
+  root.querySelectorAll('[data-join]').forEach((btn) => {
+    btn.addEventListener('click', () => openJoinDialog(navigate));
+  });
+  root.querySelectorAll('[data-invite]').forEach((btn) => {
+    btn.addEventListener('click', () => openInviteDialog({ onPick: (gameId) => openSetup(gameId, navigate) }));
   });
   root.querySelectorAll('[data-play]').forEach((btn) => {
     btn.addEventListener('click', () => openSetup(btn.getAttribute('data-play'), navigate));
@@ -224,32 +234,74 @@ export function renderHome(root, navigate) {
   });
 }
 
+function openJoinDialog(navigate) {
+  const modal = openModal(`
+    <div class="modal-card narrow">
+      <button class="modal-close" aria-label="关闭">×</button>
+      <div class="modal-eyebrow">加入房间</div>
+      <h3 class="modal-title">输入房间码</h3>
+      <p class="modal-desc">向房主索取 6 位房间码，输入后即可入座。房间码在房主对局页右上角与「邀请对局」中都能看到。</p>
+      <div class="field-label">房间码</div>
+      <input class="text-input code-input" id="join-code-input" maxlength="6" placeholder="例如 K7M2QX" autocomplete="off" spellcheck="false">
+      <div class="modal-actions">
+        <button class="btn btn-outline" data-act="cancel">取消</button>
+        <button class="btn btn-primary" data-act="ok">加入对局</button>
+      </div>
+    </div>`, { dismissable: true });
+  const input = modal.querySelector('#join-code-input');
+  setTimeout(() => input.focus(), 60);
+  input.addEventListener('input', () => {
+    input.value = input.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6);
+  });
+  const go = () => {
+    const code = input.value.trim().toUpperCase();
+    if (code.length < 6) {
+      toast('请输入完整的 6 位房间码', 'err');
+      input.focus();
+      return;
+    }
+    closeModal();
+    navigate('#/room/' + code);
+  };
+  modal.querySelector('[data-act="cancel"]').addEventListener('click', closeModal);
+  modal.querySelector('[data-act="ok"]').addEventListener('click', go);
+  input.addEventListener('keydown', (e) => { if (e.key === 'Enter') go(); });
+}
+
 function openSetup(gameId, navigate) {
   const g = GAMES[gameId];
-  const state = { mode: 'online', difficulty: 'normal', color: 'first' };
+  const timeOptions = gameId === 'go' ? [15, 30, 60] : [5, 10, 15, 30, 60];
+  const defaultMinutes = gameId === 'go' ? 15 : 10;
+  const state = { mode: 'online', difficulty: 'normal', color: 'first', minutes: defaultMinutes };
   const modal = openModal(`
     <div class="modal-card">
       <button class="modal-close" aria-label="关闭">×</button>
-      <div class="modal-eyebrow">${g.en} · 开局设置</div>
+      <div class="modal-eyebrow">${g.en} · 对局设置</div>
       <h3 class="modal-title">${g.name}</h3>
       <p class="modal-desc">${g.rules}</p>
 
       <div class="field-label">对局模式</div>
       <div class="seg" data-seg="mode">
-        <button data-val="online" class="on">联网对战<small>发链接给对方</small></button>
-        <button data-val="ai">人机对战<small>和 AI 下一盘</small></button>
-        <button data-val="local">同屏双人<small>一台设备轮流下</small></button>
+        <button data-val="online" class="on">联网对战<small>邀请好友</small></button>
+        <button data-val="ai">人机对战<small>与 AI 对弈</small></button>
+        <button data-val="local">同屏双人<small>同屏轮流</small></button>
       </div>
 
+      <div class="field-label">对局时长</div>
+      <div class="seg time-seg" data-seg="minutes">
+        ${timeOptions.map((m) => `<button data-val="${m}"${m === defaultMinutes ? ' class="on"' : ''}>${m} 分钟</button>`).join('')}
+      </div>
+      <p class="field-hint">发起人决定总时长；每步最多思考 90 秒，超过判负，每步第 30 / 60 秒会提醒。</p>
+
       <div class="field-label">你的昵称</div>
-      <input class="text-input" id="setup-name" maxlength="12" placeholder="给自己起个名字" value="">
+      <input class="text-input" id="setup-name" maxlength="12" placeholder="输入昵称" value="">
 
       <div id="ai-options" class="hidden">
         <div class="field-label">AI 难度</div>
         <div class="seg" data-seg="difficulty">
-          <button data-val="easy">简单<small>随手快棋</small></button>
-          <button data-val="normal" class="on">普通<small>约 1 秒一步</small></button>
-          <button data-val="hard">困难<small>多想几步</small></button>
+          <button data-val="easy">简单<small>轻松入门</small></button>
+          <button data-val="normal" class="on">普通<small>均衡对弈</small></button>
+          <button data-val="hard">困难<small>多步计算</small></button>
         </div>
         <div class="field-label">执子</div>
         <div class="seg two" data-seg="color">
@@ -271,13 +323,13 @@ function openSetup(gameId, navigate) {
     const start = modal.querySelector('#setup-start');
     modal.querySelector('#ai-options').classList.toggle('hidden', state.mode !== 'ai');
     if (state.mode === 'online') {
-      note.textContent = '创建后会生成邀请链接和 6 位房间码，发给对方打开即可加入；你先手（' + colorLabel(g.first) + '）。';
+      note.textContent = '创建后生成 6 位房间码与邀请链接，你先手（' + colorLabel(g.first) + '）；好友打开链接或输入房间码即可加入。总时长 ' + state.minutes + ' 分钟。';
       start.textContent = '创建房间';
     } else if (state.mode === 'ai') {
-      note.textContent = 'AI 由服务端计算，你落子后 AI 会自动应招；想不出棋时可以点“提示”。';
+      note.textContent = '你落子后 AI 自动应招；需要建议时可点击「提示」。总时长 ' + state.minutes + ' 分钟。';
       start.textContent = '开始对局';
     } else {
-      note.textContent = '同一台设备上两人轮流落子，悔棋、求和、提示都立即生效。';
+      note.textContent = '两人共用一台设备，轮流落子。总时长 ' + state.minutes + ' 分钟。';
       start.textContent = '开始对局';
     }
   }
@@ -302,11 +354,12 @@ function openSetup(gameId, navigate) {
     startBtn.disabled = true;
     startBtn.textContent = '正在开局…';
     let res;
+    const minutes = parseInt(state.minutes, 10) || 0;
     if (state.mode === 'online') {
-      res = await api('/api/rooms', { game: gameId, name });
+      res = await api('/api/rooms', { game: gameId, name, minutes });
     } else {
       const colorCode = state.color === 'first' ? g.first : g.second;
-      res = await api('/api/local', { game: gameId, mode: state.mode, name, difficulty: state.difficulty, color: colorCode });
+      res = await api('/api/local', { game: gameId, mode: state.mode, name, difficulty: state.difficulty, color: colorCode, minutes });
     }
     if (!res || !res.ok) {
       startBtn.disabled = false;

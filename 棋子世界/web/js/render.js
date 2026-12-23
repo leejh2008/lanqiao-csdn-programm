@@ -16,8 +16,9 @@ export function getLayout(gameId, W) {
     return { W, H, cell, ox: m, oy: m, type: 'grid' };
   }
   if (gameId === 'gomoku' || gameId === 'go') {
+    // 四周各留一格边距：cell = W/(n+1)，最右/最下边线距画布边缘正好一格，棋子不会被裁
     const n = gameId === 'go' ? 19 : 15;
-    const cell = W / n;
+    const cell = W / (n + 1);
     return { W, H: W, cell, ox: cell, oy: cell, type: 'grid' };
   }
   const cell = W / 8;
@@ -163,6 +164,16 @@ function drawHintPoint(ctx, x, y, r, color) {
   ctx.restore();
 }
 
+// 翻转棋盘时整个画布已做上下镜像，文字需要局部再翻一次才正立
+function upright(ctx, flip, text, x, y, stroke) {
+  if (!flip) { if (stroke) ctx.strokeText(text, x, y); else ctx.fillText(text, x, y); return; }
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.scale(1, -1);
+  if (stroke) ctx.strokeText(text, 0, 0); else ctx.fillText(text, 0, 0);
+  ctx.restore();
+}
+
 // ================= 五子棋 =================
 function drawGomoku(ctx, layout, snapshot, ui) {
   const { W, H, cell, ox, oy } = layout;
@@ -253,7 +264,7 @@ function drawGo(ctx, layout, snapshot, ui) {
 }
 
 // ================= 中国象棋 =================
-function drawXiangqi(ctx, layout, snapshot, ui) {
+function drawXiangqi(ctx, layout, snapshot, ui, flip) {
   const { W, H, cell, ox, oy } = layout;
   const st = snapshot.state;
   wood(ctx, W, H, '#eed6a5', '#ddba7d');
@@ -292,8 +303,8 @@ function drawXiangqi(ctx, layout, snapshot, ui) {
   ctx.font = 'bold ' + Math.round(cell * 0.58) + 'px ' + KAI;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.fillText('楚  河', ox + 2 * cell, oy + 4.5 * cell);
-  ctx.fillText('汉  界', ox + 6 * cell, oy + 4.5 * cell);
+  upright(ctx, flip, '楚  河', ox + 2 * cell, oy + 4.5 * cell);
+  upright(ctx, flip, '汉  界', ox + 6 * cell, oy + 4.5 * cell);
   ctx.restore();
 
   const R = cell * 0.43;
@@ -357,7 +368,7 @@ function drawXiangqi(ctx, layout, snapshot, ui) {
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillStyle = isRed ? '#a82a1f' : '#24211c';
-    ctx.fillText(names[isRed ? 0 : 1], x, y + R * 0.06);
+    upright(ctx, flip, names[isRed ? 0 : 1], x, y + (flip ? -R * 0.06 : R * 0.06));
     ctx.restore();
   }
   if (st.check) {
@@ -379,7 +390,7 @@ function drawXiangqi(ctx, layout, snapshot, ui) {
 }
 
 // ================= 国际象棋 =================
-function drawChess(ctx, layout, snapshot, ui) {
+function drawChess(ctx, layout, snapshot, ui, flip) {
   const { W, H, cell } = layout;
   const st = snapshot.state;
   const light = '#f0e3c9', dark = '#94704c';
@@ -394,8 +405,8 @@ function drawChess(ctx, layout, snapshot, ui) {
   ctx.textBaseline = 'middle';
   for (let i = 0; i < 8; i++) {
     ctx.fillStyle = 'rgba(40,28,16,.55)';
-    ctx.fillText('abcdefgh'[i], (i + 0.5) * cell, H - cell * 0.2);
-    ctx.fillText(String(8 - i), cell * 0.22, (i + 0.5) * cell);
+    upright(ctx, flip, 'abcdefgh'[i], (i + 0.5) * cell, H - cell * 0.2);
+    upright(ctx, flip, String(8 - i), cell * 0.22, (i + 0.5) * cell);
   }
   ctx.restore();
   // 上一步
@@ -454,17 +465,17 @@ function drawChess(ctx, layout, snapshot, ui) {
     const x = (c + 0.5) * cell, y = (r + 0.5) * cell + cell * 0.03;
     ctx.save();
     ctx.fillStyle = 'rgba(20,12,4,.28)';
-    ctx.fillText(glyph, x + cell * 0.03, y + cell * 0.05);
+    upright(ctx, flip, glyph, x + cell * 0.03, y + cell * 0.05);
     if (p[0] === 'w') {
       ctx.lineWidth = Math.max(1, cell * 0.03);
       ctx.strokeStyle = '#4a3726';
       ctx.lineJoin = 'round';
-      ctx.strokeText(glyph, x, y);
+      upright(ctx, flip, glyph, x, y, true);
       ctx.fillStyle = '#fdf7e8';
-      ctx.fillText(glyph, x, y);
+      upright(ctx, flip, glyph, x, y);
     } else {
       ctx.fillStyle = '#231a12';
-      ctx.fillText(glyph, x, y);
+      upright(ctx, flip, glyph, x, y);
     }
     ctx.restore();
   }
@@ -480,7 +491,7 @@ function drawChess(ctx, layout, snapshot, ui) {
 }
 
 // ================= 国际跳棋 =================
-function drawDraughts(ctx, layout, snapshot, ui) {
+function drawDraughts(ctx, layout, snapshot, ui, flip) {
   const { W, H, cell } = layout;
   const st = snapshot.state;
   const light = '#efe3c8', dark = '#31514a';
@@ -557,7 +568,7 @@ function drawDraughts(ctx, layout, snapshot, ui) {
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       ctx.fillStyle = isWhite ? '#9a6a24' : '#e6bd6a';
-      ctx.fillText('♛', x, y + R * 0.05);
+      upright(ctx, flip, '♛', x, y + R * 0.05);
     }
     ctx.restore();
   }
@@ -585,10 +596,17 @@ export function drawBoard(canvas, snapshot, ui) {
   const ctx = canvas.getContext('2d');
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   ctx.clearRect(0, 0, layout.W, layout.H);
+  const flip = !!(ui && ui.flip);
+  if (flip) {
+    ctx.save();
+    ctx.translate(0, layout.H);
+    ctx.scale(1, -1);
+  }
   if (gameId === 'gomoku') drawGomoku(ctx, layout, snapshot, ui);
   else if (gameId === 'go') drawGo(ctx, layout, snapshot, ui);
-  else if (gameId === 'xiangqi') drawXiangqi(ctx, layout, snapshot, ui);
-  else if (gameId === 'chess') drawChess(ctx, layout, snapshot, ui);
-  else drawDraughts(ctx, layout, snapshot, ui);
+  else if (gameId === 'xiangqi') drawXiangqi(ctx, layout, snapshot, ui, flip);
+  else if (gameId === 'chess') drawChess(ctx, layout, snapshot, ui, flip);
+  else drawDraughts(ctx, layout, snapshot, ui, flip);
+  if (flip) ctx.restore();
   return layout;
 }

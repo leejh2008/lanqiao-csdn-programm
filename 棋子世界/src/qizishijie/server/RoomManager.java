@@ -29,6 +29,9 @@ public class RoomManager {
         timerExec.scheduleAtFixedRate(new Runnable() {
             public void run() { cleanup(); }
         }, 60, 60, TimeUnit.SECONDS);
+        timerExec.scheduleAtFixedRate(new Runnable() {
+            public void run() { sweepOffline(); }
+        }, 5, 4, TimeUnit.SECONDS);
     }
 
     private static String newCode() {
@@ -46,6 +49,11 @@ public class RoomManager {
 
     // ---------- 创建与加入 ----------
     public Room createOnline(String gameId, String name) throws GameException {
+        return createOnline(gameId, name, 0);
+    }
+
+    /** minutes：发起人选择的总时长（分钟），<=0 用棋种默认。 */
+    public Room createOnline(String gameId, String name, int minutes) throws GameException {
         Game game = Games.byId(gameId);
         if (game == null) throw new GameException("不支持的棋种");
         Room r = new Room();
@@ -61,7 +69,8 @@ public class RoomManager {
         r.host.name = cleanName(name, "房主");
         r.host.color = game.firstColor();
         r.state = game.createState();
-        r.clock = Clock.create(gameId);
+        r.mainMs = minutesToMs(minutes);
+        r.clock = Clock.create(gameId, r.mainMs);
         r.status = "waiting";
         rooms.put(code, r);
         return r;
@@ -89,6 +98,10 @@ public class RoomManager {
     }
 
     public Room createLocal(String gameId, String mode, String name, String difficulty, String playerColor) throws GameException {
+        return createLocal(gameId, mode, name, difficulty, playerColor, 0);
+    }
+
+    public Room createLocal(String gameId, String mode, String name, String difficulty, String playerColor, int minutes) throws GameException {
         Game game = Games.byId(gameId);
         if (game == null) throw new GameException("不支持的棋种");
         if (!"local".equals(mode) && !"ai".equals(mode)) throw new GameException("模式无效");
@@ -118,7 +131,8 @@ public class RoomManager {
         r.guest.name = "ai".equals(mode) ? "AI 棋手" : "玩家二";
         r.guest.connected = true;
         r.state = game.createState();
-        r.clock = Clock.create(gameId);
+        r.mainMs = minutesToMs(minutes);
+        r.clock = Clock.create(gameId, r.mainMs);
         r.status = "playing";
         if ("ai".equals(mode) && game.turn(r.state).equals(r.aiColor)) {
             r.aiThinking = true;
@@ -127,6 +141,12 @@ public class RoomManager {
         armTimer(r);
         rooms.put(code, r);
         return r;
+    }
+
+    private static long minutesToMs(int minutes) {
+        if (minutes <= 0) return 0;
+        int m = Math.min(180, Math.max(1, minutes));
+        return m * 60000L;
     }
 
     private static String cleanName(String name, String def) {
@@ -148,7 +168,8 @@ public class RoomManager {
         synchronized (r) {
             seat.sse = client;
             seat.connected = true;
-            r.lastActivity = System.currentTimeMillis();
+            seat.lastSeen = System.currentTimeMillis();
+            r.lastActivity = seat.lastSeen;
             broadcast(r);
         }
     }
@@ -169,10 +190,64 @@ public class RoomManager {
 
     public void broadcast(Room r) {
         synchronized (r) {
+            r.version++;
             String snap = r.buildSnapshot();
             String msg = "id: " + r.seq + "\ndata: " + snap + "\n\n";
             if (r.host != null && r.host.sse != null) r.host.sse.offer(msg);
             if (r.guest != null && r.guest.sse != null) r.guest.sse.offer(msg);
+            r.notifyAll();
+        }
+    }
+
+    /**
+     * 长轮询：阻塞直到房间版本变化或超时，返回最新快照。
+     * 用于代理会缓冲 SSE 的场景（例如 cloudflared 隧道），响应完整、不依赖流式传输。
+     */
+    public String longPoll(Room r, Room.Seat seat, long since, long timeoutMs) {
+        long deadline = System.currentTimeMillis() + timeoutMs;
+        synchronized (r) {
+            long now = System.currentTimeMillis();
+            boolean becameOnline = !seat.connected;
+            seat.lastSeen = now;
+            seat.connected = true;
+            r.lastActivity = now;
+            if (becameOnline) {
+                if ("online".equals(r.mode) && "playing".equals(r.status)) {
+                    Room.Seat opp = r.opponent(seat);
+                    if (opp != null && opp.connected) setNotice(r, opp.role, "对方已重新连接");
+                }
+                broadcast(r);
+            }
+            while (r.version == since) {
+                long left = deadline - System.currentTimeMillis();
+                if (left <= 0) break;
+                try { r.wait(left); } catch (InterruptedException e) { break; }
+            }
+            return r.buildSnapshot();
+        }
+    }
+
+    /** 定期把长时间没有轮询的座位标记为离线。 */
+    private void sweepOffline() {
+        long now = System.currentTimeMillis();
+        for (Room r : rooms.values()) {
+            synchronized (r) {
+                boolean changed = false;
+                Room.Seat[] seats = { r.host, r.guest };
+                for (Room.Seat seat : seats) {
+                    if (seat == null || seat.token == null || seat.sse != null) continue;
+                    if (!seat.connected) continue;
+                    if (seat.lastSeen > 0 && now - seat.lastSeen > 15000) {
+                        seat.connected = false;
+                        changed = true;
+                        if ("online".equals(r.mode) && "playing".equals(r.status)) {
+                            Room.Seat opp = r.opponent(seat);
+                            if (opp != null) setNotice(r, opp.role, "对方暂时离线，等待重连…");
+                        }
+                    }
+                }
+                if (changed) broadcast(r);
+            }
         }
     }
 
@@ -210,12 +285,18 @@ public class RoomManager {
         if (!"playing".equals(r.status)) return;
         final String cur = r.game.turn(r.state);
         long now = System.currentTimeMillis();
+        long elapsed = now - r.clock.turnStart;
+        boolean periodPhase = "byo".equals(r.clock.kind) && r.clock.rem(cur) <= 0;
         long ms;
         if ("byo".equals(r.clock.kind)) {
-            if (r.clock.rem(cur) > 0) ms = r.clock.rem(cur) - (now - r.clock.turnStart);
-            else ms = r.clock.periodMs - (now - r.clock.turnStart);
+            ms = (periodPhase ? r.clock.periodMs : r.clock.rem(cur)) - elapsed;
         } else {
-            ms = r.clock.rem(cur) - (now - r.clock.turnStart);
+            ms = r.clock.rem(cur) - elapsed;
+        }
+        // 主时阶段：单步思考不超过 moveLimitMs（读秒阶段每步本身只有 30 秒）
+        if (!periodPhase && r.clock.moveLimitMs > 0) {
+            long limitLeft = r.clock.moveLimitMs - elapsed;
+            if (limitLeft < ms) ms = limitLeft;
         }
         if (ms < 0) ms = 0;
         r.timerFuture = timerExec.schedule(new Runnable() {
@@ -229,6 +310,13 @@ public class RoomManager {
             String cur = r.game.turn(r.state);
             long now = System.currentTimeMillis();
             Clock c = r.clock;
+            long elapsed = now - c.turnStart;
+            boolean periodPhase = "byo".equals(c.kind) && c.rem(cur) <= 0;
+            // 单步思考超过上限：直接判负（读秒阶段以每步读秒时间为准）
+            if (!periodPhase && c.moveLimitMs > 0 && elapsed >= c.moveLimitMs) {
+                finish(r, r.game.other(cur), "单步超时判负");
+                return;
+            }
             if ("byo".equals(c.kind)) {
                 if (c.rem(cur) > 0) {
                     c.setRem(cur, 0);
@@ -522,7 +610,7 @@ public class RoomManager {
         r.state = r.game.createState();
         r.history.clear();
         r.labels.clear();
-        r.clock = Clock.create(r.gameId);
+        r.clock = Clock.create(r.gameId, r.mainMs);
         r.hint = null;
         r.pendingType = null;
         r.pendingBy = null;

@@ -1,7 +1,9 @@
 import { GAMES, colorLabel, colorShort, modeLabel, levelLabel } from './games.js';
-import { api, openSse, loadSession, saveSession } from './net.js';
+import { api, openStream, loadSession, saveSession } from './net.js';
 import { drawBoard, pointToCoord } from './render.js';
-import { toast, openModal, closeModal, confirmDialog, escapeHtml, copyText } from './ui.js';
+import { toast, openModal, closeModal, confirmDialog, escapeHtml } from './ui.js';
+import { openInviteDialog } from './share.js';
+import { mountMusic, playBell } from './music.js';
 
 function seatColor(snap, role) {
   if (!snap) return null;
@@ -25,17 +27,17 @@ export function mountGame(root, code, navigate) {
 // ================= 加入房间页 =================
 function renderJoin(root, code, navigate) {
   document.title = '加入对局 · 棋子世界';
-  root.innerHTML = `<div class="center-page"><div class="join-card"><p style="font-family:var(--font-sans);color:var(--muted);font-size:13px">正在读取房间…</p></div></div>`;
+  root.innerHTML = `<div class="center-page"><div class="join-card"><p style="font-family:var(--font-sans);color:var(--muted);font-size:13px">正在进入房间…</p></div></div>`;
   let disposed = false;
   (async () => {
     const info = await api('/api/rooms/' + encodeURIComponent(code) + '/info', undefined, 'GET');
     if (disposed) return;
     if (!info || !info.ok) {
       root.innerHTML = `<div class="center-page"><div class="join-card">
-        <div class="modal-eyebrow">房间不存在</div>
-        <h2>这个房间找不到了</h2>
-        <p class="join-meta">房间码 <b>${escapeHtml(code)}</b> 无效，或者房间已经过期（超过 2 小时无人活动会自动清理）。</p>
-        <div class="modal-actions"><button class="btn btn-primary" id="join-back">返回大厅</button></div>
+        <div class="modal-eyebrow">房间不可用</div>
+        <h2>未找到该房间</h2>
+        <p class="join-meta">房间码 <b>${escapeHtml(code)}</b> 可能已过期或输入有误，请向房主确认后重试。</p>
+        <div class="modal-actions"><button class="btn btn-primary" id="join-back">返回首页</button></div>
       </div></div>`;
       root.querySelector('#join-back').addEventListener('click', () => navigate('#/'));
       return;
@@ -43,23 +45,23 @@ function renderJoin(root, code, navigate) {
     const g = GAMES[info.game] || { name: info.gameName };
     if (!info.canJoin) {
       root.innerHTML = `<div class="center-page"><div class="join-card">
-        <div class="modal-eyebrow">${escapeHtml(g.en || 'ROOM')} · 房间状态</div>
-        <h2>${escapeHtml(g.name)}</h2>
+        <div class="modal-eyebrow">${escapeHtml(g.name || '房间')} · 房间状态</div>
+        <h2>房间已开局</h2>
         <p class="join-meta">房主：<b>${escapeHtml(info.hostName)}</b></p>
-        <p class="join-meta">这个房间已经开局或已坐满，不能再加入了。想要对局可以自己开一个新房间。</p>
-        <div class="modal-actions"><button class="btn btn-primary" id="join-back">返回大厅</button></div>
+        <p class="join-meta">该房间已开始对局或人数已满，可返回首页创建新的房间。</p>
+        <div class="modal-actions"><button class="btn btn-primary" id="join-back">返回首页</button></div>
       </div></div>`;
       root.querySelector('#join-back').addEventListener('click', () => navigate('#/'));
       return;
     }
     root.innerHTML = `<div class="center-page"><div class="join-card">
-      <div class="modal-eyebrow">${escapeHtml(g.en || '')} · 对局邀请</div>
+      <div class="modal-eyebrow">对局邀请</div>
       <h2>加入「${escapeHtml(g.name)}」对局</h2>
-      <p class="join-meta">房主 <b>${escapeHtml(info.hostName)}</b> 邀请你入座，你执后手（${colorLabel(GAMES[info.game] ? GAMES[info.game].second : '')}）。</p>
+      <p class="join-meta">房主 <b>${escapeHtml(info.hostName)}</b> 邀请你加入对局，你执后手（${colorLabel(GAMES[info.game] ? GAMES[info.game].second : '')}）。</p>
       <div class="field-label">你的昵称</div>
-      <input class="text-input" id="join-name" maxlength="12" placeholder="输入昵称，例如：小明">
+      <input class="text-input" id="join-name" maxlength="12" placeholder="输入昵称">
       <div class="modal-actions">
-        <button class="btn btn-outline" id="join-cancel">返回大厅</button>
+        <button class="btn btn-outline" id="join-cancel">返回首页</button>
         <button class="btn btn-primary" id="join-ok">加入对局</button>
       </div>
     </div></div>`;
@@ -67,10 +69,10 @@ function renderJoin(root, code, navigate) {
     setTimeout(() => input.focus(), 50);
     root.querySelector('#join-cancel').addEventListener('click', () => navigate('#/'));
     const doJoin = async () => {
-      const name = (input.value || '').trim() || '挑战者';
+      const name = (input.value || '').trim() || '访客';
       const btn = root.querySelector('#join-ok');
       btn.disabled = true;
-      btn.textContent = '正在入座…';
+      btn.textContent = '正在加入…';
       const res = await api('/api/rooms/' + encodeURIComponent(code) + '/join', { name });
       if (!res || !res.ok) {
         btn.disabled = false;
@@ -108,13 +110,18 @@ function startRoom(root, code, session, navigate) {
   let layout = null;
   let rafPending = false;
   let disposed = false;
+  // 棋盘上下翻转：有方向性的棋种（象棋 / 国际象棋 / 跳棋）可用，后手方默认翻转
+  const FLIPPABLE = gameId === 'xiangqi' || gameId === 'chess' || gameId === 'draughts';
+  let flipped = false;
+  let flipTouched = false;
 
   root.innerHTML = `
   <div class="game-shell">
+    <div class="net-banner hidden" id="net-banner">网络有点慢，正在自动重连…</div>
     <div class="game-top">
       <div class="game-top-inner">
         <div style="display:flex;align-items:center;gap:10px;min-width:0">
-          <button class="back-btn" id="btn-back">← 大厅</button>
+          <button class="back-btn" id="btn-back">← 首页</button>
           <div class="game-heading">
             <div class="seal">棋</div>
             <h2 id="g-title">${escapeHtml(g.name)}</h2>
@@ -125,11 +132,19 @@ function startRoom(root, code, session, navigate) {
       </div>
     </div>
     <div class="game-layout">
-      <div class="left-col">
+      <div class="left-col" id="left-col">
         <div class="players">
           <div class="player-card" id="pc-host"></div>
           <div class="vs-mark">弈</div>
           <div class="player-card" id="pc-guest"></div>
+        </div>
+        <div class="board-bar">
+          <span class="board-bar-label">棋盘大小</span>
+          <button type="button" class="size-btn" id="board-minus" aria-label="缩小棋盘">−</button>
+          <input type="range" id="board-range" min="280" max="760" step="20" value="600" aria-label="调整棋盘大小">
+          <button type="button" class="size-btn" id="board-plus" aria-label="放大棋盘">＋</button>
+          <button type="button" class="size-btn reset" id="board-reset">默认</button>
+          ${FLIPPABLE ? '<button type="button" class="size-btn flip" id="board-flip" title="上下翻转棋盘">⇅ 翻转</button>' : ''}
         </div>
         <div class="board-wrap ${gameId === 'xiangqi' ? 'xiangqi' : ''}" id="board-wrap">
           <canvas class="board-canvas" id="board"></canvas>
@@ -142,6 +157,7 @@ function startRoom(root, code, session, navigate) {
           <div style="flex:1;min-width:0">
             <div class="status-main" id="status-main">连接中…</div>
             <div class="status-sub" id="status-sub"></div>
+            <div class="status-sub step-clock" id="step-clock"></div>
             <div class="pending-banner hidden" id="pending-banner"></div>
           </div>
         </div>
@@ -161,21 +177,73 @@ function startRoom(root, code, session, navigate) {
   const $ = (id) => root.querySelector('#' + id);
   const canvas = $('board');
   const wrap = $('board-wrap');
+  const leftCol = $('left-col');
+  const musicBox = mountMusic(root);
+
+  // 棋盘大小：滑块 / 加减按钮调整，记忆到本地
+  const DEFAULT_BOARD = gameId === 'xiangqi' ? 540 : 600;
+  let boardSize = DEFAULT_BOARD;
+  try {
+    const saved = parseInt(localStorage.getItem('qz_board_size') || '', 10);
+    if (saved >= 280 && saved <= 760) boardSize = saved;
+  } catch (e) {}
+  const boardRange = $('board-range');
+  function applyBoardSize(v, persist) {
+    boardSize = Math.max(280, Math.min(760, Math.round(v / 20) * 20));
+    leftCol.style.setProperty('--board-w', boardSize + 'px');
+    if (boardRange) boardRange.value = String(boardSize);
+    if (persist) { try { localStorage.setItem('qz_board_size', String(boardSize)); } catch (e) {} }
+    scheduleDraw();
+  }
+  if (boardRange) {
+    boardRange.value = String(boardSize);
+    boardRange.addEventListener('input', () => applyBoardSize(parseInt(boardRange.value, 10), true));
+  }
+  $('board-minus').addEventListener('click', () => applyBoardSize(boardSize - 40, true));
+  $('board-plus').addEventListener('click', () => applyBoardSize(boardSize + 40, true));
+  $('board-reset').addEventListener('click', () => applyBoardSize(DEFAULT_BOARD, true));
+  applyBoardSize(boardSize, false);
+
+  // 翻转棋盘：手动切换；进入联网 / 人机对局时若执后手，默认把己方棋摆在下方
+  const flipBtn = $('board-flip');
+  function updateFlipBtn() {
+    if (!flipBtn) return;
+    flipBtn.classList.toggle('on', flipped);
+    flipBtn.setAttribute('aria-pressed', flipped ? 'true' : 'false');
+  }
+  if (flipBtn) {
+    flipBtn.addEventListener('click', () => {
+      flipped = !flipped;
+      flipTouched = true;
+      updateFlipBtn();
+      scheduleDraw();
+    });
+    updateFlipBtn();
+  }
+  function applyDefaultFlip() {
+    if (!FLIPPABLE || flipTouched || !snap || snap.mode === 'local') return;
+    const first = (GAMES[gameId] || {}).first;
+    const mine = myColor();
+    const want = !!mine && mine !== first;
+    if (want !== flipped) {
+      flipped = want;
+      updateFlipBtn();
+      scheduleDraw();
+    }
+  }
 
   $('btn-back').addEventListener('click', () => navigate('#/'));
   $('g-mode').textContent = modeLabel(session.mode || 'online') + (session.mode === 'ai' && snap && snap.ai ? ' · ' + levelLabel(snap.ai.level) : '');
 
-  // 顶部右侧
+  // 顶部右侧：房间码 + 邀请对局（公网地址默认不展示，只在弹窗里给出）
   const topRight = $('top-right');
   if ((session.mode || 'online') === 'online') {
-    topRight.innerHTML = `<span class="room-code">房间 <b>${escapeHtml(code)}</b></span><button class="mini-btn" id="btn-copy">复制邀请链接</button>`;
-    $('btn-copy').addEventListener('click', () => copyInvite());
+    topRight.innerHTML = `<span class="room-code">房间码 <b>${escapeHtml(code)}</b></span><button class="mini-btn solid" id="btn-invite">邀请对局</button>`;
+    $('btn-invite').addEventListener('click', openInvite);
   }
 
-  async function copyInvite() {
-    const link = location.origin + '/#/room/' + code;
-    const ok = await copyText(link);
-    toast(ok ? '邀请链接已复制，发给对方即可' : '复制失败，请手动复制地址栏链接');
+  function openInvite() {
+    openInviteDialog({ code });
   }
 
   // 初始快照
@@ -189,16 +257,21 @@ function startRoom(root, code, session, navigate) {
     if (data && data.state) handleSnapshot(data);
   })();
 
-  sse = openSse(code, session.token, (data) => handleSnapshot(data), (online) => {
+  sse = openStream(code, session.token, (data) => handleSnapshot(data), (online) => {
     sseOnline = online;
-    if (snap) renderOverlay();
+    renderOverlay();
   });
 
   // ---------- 快照处理 ----------
   function handleSnapshot(data) {
     if (disposed || !data || !data.state) return;
+    if (snap && typeof data.version === 'number' && data.version === snap.version) {
+      clockSkew = data.clock.serverNow - Date.now();
+      return;
+    }
     snap = data;
     clockSkew = data.clock.serverNow - Date.now();
+    applyDefaultFlip();
     if (data.mode === 'ai' && data.ai) {
       $('g-mode').textContent = '人机对战 · ' + levelLabel(data.ai.level);
     }
@@ -283,7 +356,7 @@ function startRoom(root, code, session, navigate) {
     const isYou = (session.mode === 'online' || session.mode === 'ai') && role === session.role;
     const online = session.mode === 'online';
     let sub = colorLabel(seat.color);
-    if (online) sub += role === 'host' ? ' · 房主' : ' · 挑战者';
+    if (online) sub += role === 'host' ? ' · 房主' : ' · 访客';
     else if (session.mode === 'ai' && role === 'guest') sub = colorLabel(seat.color) + ' · ' + levelLabel(snap.ai ? snap.ai.level : 'normal') + '难度';
     else if (session.mode === 'local') sub += role === 'host' ? ' · 先手' : ' · 后手';
     const dot = online ? `<span class="dot ${seat.connected ? '' : 'off'}" title="${seat.connected ? '在线' : '离线'}"></span>` : '';
@@ -307,8 +380,8 @@ function startRoom(root, code, session, navigate) {
       <div class="player-top">
         <div class="avatar c-w" style="opacity:.4">?</div>
         <div class="player-meta">
-          <div class="player-name">等待对手</div>
-          <div class="player-sub">把链接发给对方</div>
+          <div class="player-name">等待加入</div>
+          <div class="player-sub">点击「邀请对局」分享</div>
         </div>
       </div>
       <div class="clock" style="opacity:.35">--:--</div>
@@ -319,10 +392,10 @@ function startRoom(root, code, session, navigate) {
   }
 
   function pendingText(type) {
-    if (type === 'hint') return '对方想使用 AI 提示，同意后才会显示建议着法。';
-    if (type === 'undo') return '对方想撤回上一手棋。';
+    if (type === 'hint') return '对方请求使用 AI 提示，同意后将显示建议着法。';
+    if (type === 'undo') return '对方希望撤回上一手棋。';
     if (type === 'draw') return '对方提议和棋。';
-    if (type === 'restart') return '对方想再来一局。';
+    if (type === 'restart') return '对方希望再来一局。';
     return '';
   }
 
@@ -338,7 +411,7 @@ function startRoom(root, code, session, navigate) {
     if (snap.status === 'waiting') {
       badge.textContent = '候';
       main.textContent = '等待对方加入…';
-      sub.textContent = '把邀请链接发给对方，对方打开并输入昵称即可入座。';
+      sub.textContent = '点击「邀请对局」复制链接，发给好友即可入座。';
     } else if (snap.status === 'over') {
       badge.textContent = '终';
       main.textContent = resultHeadline();
@@ -355,7 +428,7 @@ function startRoom(root, code, session, navigate) {
       main.textContent = mine ? '等待对方确认…' : '请确认对方的申请';
       sub.textContent = pendingText(snap.pending.type);
       banner.classList.remove('hidden');
-      banner.textContent = mine ? '已发出申请，对方同意后自动生效。' : '请在弹窗中点击“同意”或“拒绝”。';
+      banner.textContent = mine ? '申请已发送，等待对方确认。' : '请在弹窗中选择「同意」或「拒绝」。';
     } else {
       const turn = st.turn;
       const checkTxt = st.check ? colorLabel(st.check) + '被将军！' : '';
@@ -363,18 +436,18 @@ function startRoom(root, code, session, navigate) {
         const mine = turn === myColor();
         badge.textContent = colorShort(turn);
         main.textContent = mine ? '轮到你落子' : '等待对方落子…';
-        sub.textContent = (checkTxt ? checkTxt + ' ' : '') + '当前 ' + colorLabel(turn) + '行棋';
+        sub.textContent = (checkTxt ? checkTxt + ' ' : '') + colorLabel(turn) + '行棋';
         if (checkTxt) main.classList.add('check');
       } else if (snap.mode === 'local') {
         badge.textContent = colorShort(turn);
         main.textContent = '轮到' + colorLabel(turn) + '落子';
-        sub.textContent = checkTxt || '同屏双人：同一台设备轮流落子';
+        sub.textContent = checkTxt || '同屏双人 · 轮流落子';
         if (checkTxt) main.classList.add('check');
       } else {
         badge.textContent = colorShort(turn);
         const mine = turn === myColor();
         main.textContent = mine ? '轮到你落子' : '等待 AI 落子…';
-        sub.textContent = checkTxt || (mine ? '想不出棋时可以点“提示”' : '');
+        sub.textContent = checkTxt || (mine ? '可点击「提示」获取建议着法' : '');
         if (checkTxt) main.classList.add('check');
       }
     }
@@ -393,16 +466,16 @@ function startRoom(root, code, session, navigate) {
     const online = snap.mode === 'online';
 
     if (waiting) {
-      el.innerHTML = `<button class="act-btn wide" id="act-copy">复制邀请链接</button>`;
-      $('act-copy').addEventListener('click', copyInvite);
+      el.innerHTML = `<button class="act-btn wide primary" id="act-copy">邀请对局</button>`;
+      $('act-copy').addEventListener('click', openInvite);
       return;
     }
 
     const btns = [];
     btns.push(`<button class="act-btn primary" data-act="hint" ${!myTurn || pending ? 'disabled' : ''}>✦ 提示</button>`);
     btns.push(`<button class="act-btn" data-act="undo" ${!(playing && snap.labels.length > 0 && !pending && !aiThinking && !(snap.mode === 'ai' && !myTurn)) ? 'disabled' : ''}>↶ 悔棋</button>`);
-    btns.push(`<button class="act-btn" data-act="draw" ${!(playing && !pending && !aiThinking) ? 'disabled' : ''}>和 求和</button>`);
-    btns.push(`<button class="act-btn warn" data-act="resign" ${!(playing && !aiThinking) ? 'disabled' : ''}>旗 认输</button>`);
+    btns.push(`<button class="act-btn" data-act="draw" ${!(playing && !pending && !aiThinking) ? 'disabled' : ''}>⚖ 求和</button>`);
+    btns.push(`<button class="act-btn warn" data-act="resign" ${!(playing && !aiThinking) ? 'disabled' : ''}>⚑ 认输</button>`);
     if (gameId === 'go') {
       btns.push(`<button class="act-btn wide" data-act="pass" ${!myTurn || pending ? 'disabled' : ''}>停一手（Pass）</button>`);
     }
@@ -433,24 +506,19 @@ function startRoom(root, code, session, navigate) {
 
   function renderOverlay() {
     const ov = $('board-overlay');
+    const banner = $('net-banner');
+    if (banner) banner.classList.toggle('hidden', sseOnline);
     if (!snap) { ov.classList.add('hidden'); return; }
-    if (!sseOnline) {
-      ov.classList.remove('hidden');
-      ov.innerHTML = `<div class="overlay-card"><h3>连接已断开</h3><p>正在自动重连，棋局不会丢失…</p></div>`;
-      return;
-    }
     if (snap.status === 'waiting' && snap.mode === 'online') {
-      const link = location.origin + '/#/room/' + code;
       ov.classList.remove('hidden');
       ov.innerHTML = `<div class="overlay-card">
-        <h3>等待对方加入</h3>
-        <p>把下面的链接发给对方，对方用手机或电脑浏览器打开，输入昵称即可入座。</p>
-        <div class="invite-box"><input id="invite-link" readonly value="${escapeHtml(link)}"><button id="invite-copy">复制链接</button></div>
-        <p style="margin-top:10px">房间码：<b style="color:var(--gold-2);letter-spacing:2px">${escapeHtml(code)}</b>　·　你先手（${colorLabel(snap.host.color)}）</p>
+        <div class="overlay-eyebrow">房间已创建</div>
+        <h3>等待好友加入</h3>
+        <p>点击下方按钮复制邀请链接，发给好友即可入座。</p>
+        <div class="overlay-code">房间码 <b>${escapeHtml(code)}</b></div>
+        <button class="btn btn-gold btn-lg" id="overlay-invite">邀请对局</button>
       </div>`;
-      $('invite-copy').addEventListener('click', copyInvite);
-      const inp = $('invite-link');
-      if (inp) inp.addEventListener('focus', () => inp.select());
+      $('overlay-invite').addEventListener('click', openInvite);
       return;
     }
     ov.classList.add('hidden');
@@ -499,6 +567,62 @@ function startRoom(root, code, session, navigate) {
       clockEl.classList.toggle('low', low);
       subEl.textContent = subText;
     }
+
+    const stepEl = $('step-clock');
+    if (stepEl) {
+      if (snap.status !== 'playing') {
+        stepEl.textContent = '';
+        stepEl.classList.remove('warn');
+      } else {
+        const turn = snap.state.turn;
+        const elapsed = Math.max(0, now - c.turnStart);
+        const periodPhase = c.kind === 'byo' && (c.remaining[turn] || 0) <= 0;
+        if (periodPhase) {
+          stepEl.textContent = '读秒中：本步已用 ' + Math.floor(elapsed / 1000) + ' 秒 · 每步限时 ' + Math.round(c.periodMs / 1000) + ' 秒';
+          stepEl.classList.toggle('warn', elapsed >= c.periodMs * 0.66);
+        } else {
+          const limit = c.moveLimitMs || 90000;
+          const left = Math.max(0, Math.ceil((limit - elapsed) / 1000));
+          stepEl.textContent = '本步已用 ' + Math.floor(elapsed / 1000) + ' 秒 · 每步上限 ' + Math.round(limit / 1000) + ' 秒（剩 ' + left + ' 秒）';
+          stepEl.classList.toggle('warn', elapsed >= 60000);
+        }
+      }
+    }
+  }
+
+  // ---------- 每步 30 秒 / 60 秒提醒（弹窗 + 铃铛） ----------
+  let remindKey = null, remind30 = false, remind60 = false;
+  function checkStepRemind() {
+    if (!snap || snap.status !== 'playing') return;
+    const c = snap.clock;
+    if (!c) return;
+    if (c.turnStart !== remindKey) { remindKey = c.turnStart; remind30 = false; remind60 = false; }
+    const turn = snap.state.turn;
+    if (snap.mode !== 'local' && ((snap.ai && turn === snap.ai.color) || turn !== myColor())) return;
+    const periodPhase = c.kind === 'byo' && (c.remaining[turn] || 0) <= 0;
+    if (periodPhase) return;
+    const limit = c.moveLimitMs || 90000;
+    const used = Date.now() + clockSkew - c.turnStart;
+    if (used >= 30000 && !remind30) { remind30 = true; fireStepRemind(30, limit); }
+    if (used >= 60000 && !remind60) { remind60 = true; fireStepRemind(60, limit); }
+  }
+  function fireStepRemind(sec, limit) {
+    playBell();
+    const limitSec = Math.round(limit / 1000);
+    const left = Math.max(0, limitSec - sec);
+    if (document.querySelector('#modal-root .modal-card')) {
+      toast('本步已用 ' + sec + ' 秒，距上限还剩 ' + left + ' 秒');
+      return;
+    }
+    const m = openModal(`
+      <div class="modal-card narrow step-remind-card">
+        <div class="modal-eyebrow">思考时间提醒</div>
+        <h3 class="modal-title">本步已用 ${sec} 秒</h3>
+        <p class="modal-desc">每步最多思考 ${limitSec} 秒，还剩 ${left} 秒，请尽快落子。</p>
+        <div class="modal-actions"><button class="btn btn-primary" data-act="ok">继续思考</button></div>
+      </div>`);
+    const btn = m.querySelector('[data-act="ok"]');
+    if (btn) btn.addEventListener('click', () => closeModal());
   }
 
   // ---------- 绘制与交互 ----------
@@ -537,6 +661,7 @@ function startRoom(root, code, session, navigate) {
       targets,
       hintMove: snap && snap.hint ? snap.hint.move : null,
       hover,
+      flip: flipped,
     };
   }
 
@@ -555,7 +680,8 @@ function startRoom(root, code, session, navigate) {
     if (!layout) return null;
     const rect = canvas.getBoundingClientRect();
     const px = (e.clientX - rect.left) * (layout.W / rect.width);
-    const py = (e.clientY - rect.top) * (layout.H / rect.height);
+    let py = (e.clientY - rect.top) * (layout.H / rect.height);
+    if (flipped) py = layout.H - py;
     return pointToCoord(gameId, layout, px, py);
   }
 
@@ -568,7 +694,7 @@ function startRoom(root, code, session, navigate) {
       if (snap.status === 'waiting') return;
       if (snap.status === 'over') return;
       if (snap.ai && snap.ai.thinking) return;
-      if (snap.mode !== 'local') toast('还没轮到你', 'err');
+      if (snap.mode !== 'local') toast('当前不是你的回合', 'err');
       return;
     }
     const st = snap.state;
@@ -670,7 +796,7 @@ function startRoom(root, code, session, navigate) {
       <div class="modal-card narrow">
         <button class="modal-close">×</button>
         <div class="modal-eyebrow">国际象棋 · 升变</div>
-        <h3 class="modal-title">兵到底线，选一个棋子</h3>
+        <h3 class="modal-title">兵到底线，选择升变棋子</h3>
         <div class="seg" style="grid-template-columns:repeat(4,1fr)" id="promo-seg">
           ${['Q', 'R', 'B', 'N'].map((p) => `<button data-p="${p}">${names[p]}</button>`).join('')}
         </div>
@@ -686,8 +812,31 @@ function startRoom(root, code, session, navigate) {
   }
 
   // ---------- 动作 ----------
+  const sleepMs = (ms) => new Promise((r) => setTimeout(r, ms));
+
+  async function refreshSnapshot() {
+    const data = await api('/api/rooms/' + encodeURIComponent(code) + '?token=' + encodeURIComponent(session.token), undefined, 'GET', { noRetry: true, timeoutMs: 8000 });
+    if (data && data.state) handleSnapshot(data);
+    return data;
+  }
+
   async function doAction(action) {
-    const res = await api('/api/rooms/' + encodeURIComponent(code) + '/action', { token: session.token, action });
+    const url = '/api/rooms/' + encodeURIComponent(code) + '/action';
+    const before = snap ? snap.version : -1;
+    let res = await api(url, { token: session.token, action });
+    if (res && !res.ok && res.net) {
+      // 网络抖动：先拉一次快照，确认这一步是否其实已经生效
+      await refreshSnapshot();
+      if (snap && snap.version !== before) return { ok: true };
+      await sleepMs(350);
+      res = await api(url, { token: session.token, action });
+      if (res && !res.ok && res.net) {
+        await refreshSnapshot();
+        if (snap && snap.version !== before) return { ok: true };
+        toast('网络有点波动，刚才的操作没发出去，请再点一次');
+        return res;
+      }
+    }
     if (!res || !res.ok) toast((res && res.error) || '操作失败', 'err');
     return res;
   }
@@ -709,14 +858,14 @@ function startRoom(root, code, session, navigate) {
       if (snap.mode === 'online') doAction({ type: 'draw-request' });
       else {
         confirmDialog({
-          eyebrow: '求和', title: '确定提议和棋？', desc: '本局将直接判为和棋。', okText: '确定和棋',
+          eyebrow: '求和', title: '确定要和棋吗？', desc: '确认后本局判为和棋，双方不再继续。', okText: '确认和棋',
           onOk: () => doAction({ type: 'draw' }),
         });
       }
     } else if (act === 'resign') {
       const who = snap.mode === 'local' ? colorLabel(snap.state.turn) : '你';
       confirmDialog({
-        eyebrow: '认输', title: '确定认输吗？', desc: who + '认输后本局立即结束，对方获胜。', okText: '确定认输',
+        eyebrow: '认输', title: '确定认输吗？', desc: who + '认输后本局立即结束，对方获胜。', okText: '确认认输',
         onOk: () => {
           if (snap.mode === 'local') doAction({ type: 'resign', color: snap.state.turn });
           else doAction({ type: 'resign' });
@@ -726,7 +875,7 @@ function startRoom(root, code, session, navigate) {
       sendMove({ pass: true });
     } else if (act === 'restart') {
       if (snap.mode === 'online') {
-        doAction({ type: 'restart-request' }).then((r) => { if (r && r.ok) toast('已发出“再来一局”邀请，等待对方同意'); });
+        doAction({ type: 'restart-request' }).then((r) => { if (r && r.ok) toast('已发出「再来一局」邀请，等待对方确认'); });
       } else {
         doAction({ type: 'restart' });
       }
@@ -748,14 +897,14 @@ function startRoom(root, code, session, navigate) {
         <p class="modal-desc">${escapeHtml(st.reason || '')}${extra ? '<br>' + escapeHtml(extra) : ''}</p>
         <div class="modal-actions" style="flex-direction:column">
           <button class="btn btn-primary btn-block" data-act="again">再来一局</button>
-          <button class="btn btn-outline btn-block" data-act="close">看看棋盘</button>
-          <button class="btn btn-outline btn-block" data-act="home">返回大厅</button>
+          <button class="btn btn-outline btn-block" data-act="close">查看棋盘</button>
+          <button class="btn btn-outline btn-block" data-act="home">返回首页</button>
         </div>
       </div>`, { dismissable: false });
     modal.querySelector('[data-act="again"]').addEventListener('click', async () => {
       if (snap.mode === 'online') {
         const r = await doAction({ type: 'restart-request' });
-        if (r && r.ok) { closeModal(); toast('已发出“再来一局”邀请，等待对方同意'); }
+        if (r && r.ok) { closeModal(); toast('已发出「再来一局」邀请，等待对方确认'); }
       } else {
         closeModal();
         doAction({ type: 'restart' });
@@ -766,17 +915,17 @@ function startRoom(root, code, session, navigate) {
   }
 
   function showPendingModal(pending) {
-    const titles = { hint: '对方申请使用 AI 提示', undo: '对方请求悔棋', draw: '对方提议和棋', restart: '对方想再来一局' };
+    const titles = { hint: '对方请求使用 AI 提示', undo: '对方请求悔棋', draw: '对方提议和棋', restart: '对方请求再来一局' };
     const okTexts = { hint: '同意', undo: '同意悔棋', draw: '同意和棋', restart: '同意重开' };
     const descs = {
-      hint: '同意后，系统会为对方计算下一步建议着法并在棋盘上标出；只提示，不会自动落子。',
-      undo: '同意后将撤回上一手棋，回合回到落子前。',
+      hint: '同意后将为对方计算下一步建议着法并在棋盘上标出，不会自动落子。',
+      undo: '同意后撤回上一手棋，回合回到落子前。',
       draw: '同意后本局判为和棋，双方不再继续。',
-      restart: '同意后棋盘重置，双方重新开始一局。',
+      restart: '同意后棋盘重置，开始新的一局。',
     };
     const modal = openModal(`
       <div class="modal-card narrow">
-        <div class="modal-eyebrow">对方申请</div>
+        <div class="modal-eyebrow">对局申请</div>
         <h3 class="modal-title">${titles[pending.type] || '对方请求'}</h3>
         <p class="modal-desc">${descs[pending.type] || ''}</p>
         <div class="modal-actions">
@@ -797,7 +946,7 @@ function startRoom(root, code, session, navigate) {
   const ro = new ResizeObserver(() => scheduleDraw());
   ro.observe(wrap);
   window.addEventListener('resize', scheduleDraw);
-  const clockTimer = setInterval(() => { if (!disposed) updateClocks(); }, 100);
+  const clockTimer = setInterval(() => { if (!disposed) { updateClocks(); checkStepRemind(); } }, 100);
 
   function cleanup() {
     disposed = true;
@@ -805,6 +954,9 @@ function startRoom(root, code, session, navigate) {
     if (sse) sse.close();
     ro.disconnect();
     window.removeEventListener('resize', scheduleDraw);
+    musicBox.destroy();
+    const banner = document.getElementById('net-banner');
+    if (banner) banner.remove();
   }
   return cleanup;
 }

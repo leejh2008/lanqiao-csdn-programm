@@ -18,6 +18,7 @@ public class Room {
         public String name;
         public String color;
         public volatile boolean connected = false;
+        public volatile long lastSeen = 0;
         public volatile SseClient sse;
     }
 
@@ -33,6 +34,7 @@ public class Room {
     public final List<Object> history = new ArrayList<Object>();
     public final List<String> labels = new ArrayList<String>();
     public Clock clock;
+    public long mainMs = 0; // 发起人选择的总时长（毫秒），0 表示棋种默认
 
     public String status = "waiting"; // waiting | playing | over
 
@@ -47,6 +49,7 @@ public class Room {
     public long noticeSeq = 0;
 
     public int seq = 0;
+    public long version = 0;
     public String aiColor = null;
     public String aiLevel = null;
     public boolean aiThinking = false;
@@ -104,6 +107,7 @@ public class Room {
         snap.put("game", gameId);
         snap.put("status", status);
         snap.put("seq", seq);
+        snap.put("version", version);
         snap.put("host", seatJson(host));
         snap.put("guest", seatJson(guest));
         snap.put("state", Json.raw(game.stateJson(state)));

@@ -30,6 +30,8 @@ public class Server {
     private final HttpServer server;
     private final int port;
     private final File webDir;
+    private volatile Tunnel tunnel;
+    private volatile String lanBase = "";
 
     public Server(int port, RoomManager manager) throws IOException {
         this.manager = manager;
@@ -44,6 +46,10 @@ public class Server {
 
     public int getPort() { return port; }
 
+    public void setTunnel(Tunnel tunnel) { this.tunnel = tunnel; }
+
+    public void setLanBase(String lanBase) { this.lanBase = lanBase == null ? "" : lanBase; }
+
     public void start() { server.start(); }
 
     // ================= API =================
@@ -55,12 +61,27 @@ public class Server {
                 String[] seg = path.split("/");
                 // /api/rooms, /api/local, /api/health
                 if ("GET".equals(method) && "/api/health".equals(path)) {
-                    sendJson(ex, 200, "{\"ok\":true,\"port\":" + port + "}");
+                    Map<String, Object> res = new LinkedHashMap<String, Object>();
+                    res.put("ok", true);
+                    res.put("port", port);
+                    res.put("lanUrl", lanBase);
+                    Tunnel t = tunnel;
+                    if (t != null) {
+                        Map<String, Object> tm = new LinkedHashMap<String, Object>();
+                        tm.put("status", t.getStatus());
+                        tm.put("url", t.getUrl() == null ? "" : t.getUrl());
+                        tm.put("provider", t.getProvider() == null ? "" : t.getProvider());
+                        tm.put("note", t.getNote() == null ? "" : t.getNote());
+                        tm.put("message", t.getMessage());
+                        tm.put("attempts", t.getAttempts());
+                        res.put("tunnel", tm);
+                    }
+                    sendJson(ex, 200, Json.stringify(res));
                     return;
                 }
                 if ("POST".equals(method) && "/api/rooms".equals(path)) {
                     Map<String, Object> body = readBody(ex);
-                    Room r = manager.createOnline(Json.str(body.get("game"), ""), Json.str(body.get("name"), ""));
+                    Room r = manager.createOnline(Json.str(body.get("game"), ""), Json.str(body.get("name"), ""), Json.num(body.get("minutes"), 0));
                     Map<String, Object> res = new LinkedHashMap<String, Object>();
                     res.put("ok", true);
                     res.put("code", r.code);
@@ -75,7 +96,7 @@ public class Server {
                     Map<String, Object> body = readBody(ex);
                     Room r = manager.createLocal(Json.str(body.get("game"), ""), Json.str(body.get("mode"), "local"),
                             Json.str(body.get("name"), "玩家"), Json.str(body.get("difficulty"), "normal"),
-                            Json.str(body.get("color"), ""));
+                            Json.str(body.get("color"), ""), Json.num(body.get("minutes"), 0));
                     Map<String, Object> res = new LinkedHashMap<String, Object>();
                     res.put("ok", true);
                     res.put("code", r.code);
@@ -91,6 +112,17 @@ public class Server {
                     String code = seg[3];
                     if ("GET".equals(method) && seg.length == 5 && "events".equals(seg[4])) {
                         handleSse(ex, code);
+                        return;
+                    }
+                    if ("GET".equals(method) && seg.length == 5 && "poll".equals(seg[4])) {
+                        Map<String, String> q = query(ex);
+                        Room r = manager.get(code);
+                        Room.Seat seat = r == null ? null : r.seatByToken(q.get("token"));
+                        if (seat == null) { sendJson(ex, 403, "{\"ok\":false,\"error\":\"房间不存在或身份失效\"}"); return; }
+                        long since = parseLong(q.get("since"), 0);
+                        long timeout = Math.min(20000L, Math.max(1000L, parseLong(q.get("timeout"), 12000L)));
+                        String snap = manager.longPoll(r, seat, since, timeout);
+                        sendJson(ex, 200, snap);
                         return;
                     }
                     if ("GET".equals(method) && seg.length == 5 && "info".equals(seg[4])) {
@@ -138,6 +170,11 @@ public class Server {
                 sendJson(ex, 500, Json.stringify(errMap("服务器内部错误")));
             }
         }
+    }
+
+    private static long parseLong(String s, long def) {
+        if (s == null) return def;
+        try { return Long.parseLong(s.trim()); } catch (Exception e) { return def; }
     }
 
     private static Map<String, Object> errMap(String msg) {

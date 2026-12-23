@@ -1,0 +1,6 @@
+classes/
+build/
+shots/
+*.class
+.DS_Store
+Thumbs.db

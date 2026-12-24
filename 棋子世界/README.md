@@ -111,11 +111,13 @@ java -cp classes qizishijie.Main
 | Name | `qizishijie`（决定二级域名） |
 | Region | `Singapore` |
 | Branch | `main` |
-| Root Directory | `棋子世界` |
+| Root Directory | `qizishijie-cloud` |
 | Runtime | `Docker` |
 | Dockerfile Path | `./Dockerfile` |
 | Health Check Path | `/api/health` |
 | Instance Type | `Free` |
+
+> Render 的 Root Directory 只接受英文、数字和 `-_./ `，不能填中文目录，所以仓库根放了英文部署目录 `qizishijie-cloud/`（内含 `Dockerfile` 与 `app.jar` 副本，构建上下文就是该目录）。`棋子世界/Dockerfile` 保留给支持中文目录或可自定构建上下文的平台使用。
 
 > 同一个 `Dockerfile` 也可用于 Koyeb、Northflank 等容器平台；JVM 参数已限制为 256 MB 堆以适配 512 MB 免费实例。
 

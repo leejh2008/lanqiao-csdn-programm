@@ -85,6 +85,19 @@ java -cp classes qizishijie.Main
 4. 想从源码运行 / 调试：在扩展商店安装 **Extension Pack for Java**，打开 `src/qizishijie/Main.java` 点 `main` 上方的 Run；
 5. 想让自动隧道优先用较快的 tunnelmole：装 Node.js 后在 `tools/tunnelmole` 里执行 `npm install`；不装也能运行，会自动退回后面的隧道。
 
+### 静态展示页（Cloudflare Pages，可选）
+
+`pages/` 目录是项目的纯静态展示页（国风封面、五种棋介绍、桌面与手机截图、功能说明，约 1 MB，不依赖后端），可直接托管到 Cloudflare Pages 等静态平台：
+
+| 设置项 | 填写 |
+|---|---|
+| 根目录（Root directory） | `棋子世界` |
+| 构建命令（Build command） | 留空 |
+| 输出目录（Build output directory） | `pages` |
+| 生产分支（Production branch） | `main` |
+
+> Cloudflare Pages 只托管静态文件：完整对局（房间、计时、AI、提示、联机同步）仍由运行中的 Java 服务提供，展示页内已注明这一点；在线入口以服务启动后显示的地址为准。
+
 ### 跨外网访问（全自动，无需手动开隧道）
 
 启动服务后会自动建立公网隧道，**不需要再双击 `开公网隧道.bat`**：
@@ -165,6 +178,7 @@ java -cp classes qizishijie.Main
 │   └── js/{main,home,game,render,net,ui,games,share,music}.js
 ├── tests/                        规则 / 服务端 / 浏览器端到端测试
 ├── tools/tunnelmole/             首选隧道客户端（package.json，依赖需 npm install）
+├── pages/                        纯静态展示页（Cloudflare Pages 输出目录）
 ├── screenshots/                  界面截图
 ├── 开发日志-棋子世界.md
 ├── 启动棋子世界.bat

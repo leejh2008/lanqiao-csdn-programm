@@ -1,0 +1,12 @@
+build/
+tools/
+tests/
+screenshots/
+pages/
+*.md
+*.bat
+*.png
+*.ico
+.gitignore
+.dockerignore
+Dockerfile

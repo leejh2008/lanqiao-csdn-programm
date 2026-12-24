@@ -98,6 +98,27 @@ java -cp classes qizishijie.Main
 
 > Cloudflare Pages 只托管静态文件：完整对局（房间、计时、AI、提示、联机同步）仍由运行中的 Java 服务提供，展示页内已注明这一点；在线入口以服务启动后显示的地址为准。
 
+### 部署到云平台（固定网址，随时可玩）
+
+项目自带 `Dockerfile`，可以部署到支持 Docker 的云平台，获得一个固定的 HTTPS 网址，不必再开本机隧道：
+
+- 以 **Render 免费 Web Service** 为例：用 GitHub 登录 Render → New → Web Service → 选本仓库 → 填下表的设置 → Create Web Service，等 3–8 分钟构建完成，得到 `https://<名称>.onrender.com`；
+- 镜像内已用 `--no-tunnel` 启动（平台自带 HTTPS 域名），邀请链接会自动使用当前域名；
+- 免费实例限制：15 分钟无流量会休眠，下次打开需约 1 分钟唤醒；休眠或重启后内存里的房间会丢失；国内访问速度视线路而定。
+
+| Render 设置项 | 填写 |
+|---|---|
+| Name | `qizishijie`（决定二级域名） |
+| Region | `Singapore` |
+| Branch | `main` |
+| Root Directory | `棋子世界` |
+| Runtime | `Docker` |
+| Dockerfile Path | `./Dockerfile` |
+| Health Check Path | `/api/health` |
+| Instance Type | `Free` |
+
+> 同一个 `Dockerfile` 也可用于 Koyeb、Northflank 等容器平台；JVM 参数已限制为 256 MB 堆以适配 512 MB 免费实例。
+
 ### 跨外网访问（全自动，无需手动开隧道）
 
 启动服务后会自动建立公网隧道，**不需要再双击 `开公网隧道.bat`**：

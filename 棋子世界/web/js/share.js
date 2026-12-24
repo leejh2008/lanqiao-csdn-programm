@@ -77,11 +77,14 @@ export function openInviteDialog(opts) {
     const lan = (h && h.lanUrl) ? h.lanUrl : '';
     const t = h && h.ok ? h.tunnel : null;
 
-    // 未启用自动隧道：退回局域网 / 当前地址
+    // 未启用自动隧道：本机/局域网访问时退回局域网地址，部署到公网域名时直接用当前域名
     if (h && h.ok && !t) {
-      setLink(lan || location.origin);
+      const host = location.hostname;
+      const isLocal = host === 'localhost' || host === '127.0.0.1' || host === '0.0.0.0' || host === '::1'
+        || /^10\./.test(host) || /^192\.168\./.test(host) || /^172\.(1[6-9]|2\d|3[01])\./.test(host);
+      setLink(isLocal ? (lan || location.origin) : location.origin);
       statusEl.className = 'invite-status ok';
-      statusEl.innerHTML = '<span class="dot"></span>当前仅同一网络下可访问。';
+      statusEl.innerHTML = '<span class="dot"></span>' + (isLocal ? '当前仅同一网络下可访问。' : '好友在任何网络下均可打开。');
       return;
     }
     if (t && t.status === 'running' && t.url) {

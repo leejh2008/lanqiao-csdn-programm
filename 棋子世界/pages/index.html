@@ -4,8 +4,8 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0c1f1c">
-<title>棋子世界 · 五种棋在线对弈</title>
-<meta name="description" content="棋子世界：五子棋、中国象棋、国际象棋、围棋、国际跳棋在线对弈。支持好友联机、人机对战、智能提示、分棋种计时与手机适配。">
+<title>棋子世界 · 九种棋在线对弈</title>
+<meta name="description" content="棋子世界：五子棋、中国象棋、国际象棋、围棋、国际跳棋、黑白棋、四子棋、斗兽棋、中国跳棋在线对弈。支持好友联机、人机对战、智能提示、分棋种计时与手机适配。">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23b23a2e'/%3E%3Ctext x='32' y='44' font-size='36' text-anchor='middle' fill='%23fff' font-family='KaiTi,serif'%3E棋%3C/text%3E%3C/svg%3E">
 <style>
 :root {
@@ -161,9 +161,9 @@ h1, h2, h3, p { margin: 0; }
 }
 .sec-head > p { max-width: 30em; font-size: 14.5px; line-height: 1.85; color: var(--muted); text-align: right; }
 
-/* ---------- 五种棋 ---------- */
+/* ---------- 九种棋 ---------- */
 .games { padding-top: 78px; }
-.game-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 18px; }
+.game-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; }
 .game-card {
   display: flex; flex-direction: column; overflow: hidden;
   background: var(--card); border: 1px solid var(--line); border-radius: var(--radius);
@@ -328,10 +328,10 @@ h1, h2, h3, p { margin: 0; }
   <div class="nav-inner">
     <a class="brand" href="#top" aria-label="棋子世界">
       <span class="brand-mark">棋</span>
-      <span class="brand-text"><b>棋子世界</b><i>FIVE REALMS OF CHESS</i></span>
+      <span class="brand-text"><b>棋子世界</b><i>NINE REALMS OF CHESS</i></span>
     </a>
     <nav class="nav-links" aria-label="页面导航">
-      <a href="#games">五种棋</a>
+      <a href="#games">九种棋</a>
       <a href="#shots">对局画面</a>
       <a href="#features">特色</a>
       <a href="#start">如何开始</a>
@@ -344,15 +344,15 @@ h1, h2, h3, p { margin: 0; }
 <section class="hero" id="top">
   <div class="hero-inner">
     <div class="hero-copy">
-      <div class="eyebrow">五子棋 · 中国象棋 · 国际象棋 · 围棋 · 国际跳棋</div>
+      <div class="eyebrow">五子棋 · 中国象棋 · 国际象棋 · 围棋 · 国际跳棋 · 黑白棋 · 四子棋 · 斗兽棋 · 中国跳棋</div>
       <h1>棋子世界</h1>
-      <p class="lead">一方棋盘，五种棋。与好友实时在线对弈，或与 AI 切磋；每一步都有计时，需要时还能请求提示，让对局更从容。</p>
+      <p class="lead">一方棋盘，九种棋。与好友实时在线对弈，或与 AI 切磋；每一步都有计时，需要时还能请求提示，让对局更从容。</p>
       <div class="hero-actions">
         <a class="btn btn-gold" href="https://qizishijie.onrender.com/" target="_blank" rel="noopener">立即对弈</a>
         <a class="btn btn-ghost" href="#games">看看有哪些棋</a>
       </div>
       <ul class="hero-stats">
-        <li><b>5</b><span>棋种</span></li>
+        <li><b>9</b><span>棋种</span></li>
         <li><b>3</b><span>档 AI</span></li>
         <li><b>3</b><span>种模式</span></li>
         <li><b>实时</b><span>对局同步</span></li>
@@ -373,10 +373,10 @@ h1, h2, h3, p { margin: 0; }
   <div class="wrap">
     <div class="sec-head">
       <div>
-        <div class="eyebrow red">FIVE GAMES</div>
+        <div class="eyebrow red">NINE GAMES</div>
         <h2>选一种棋，开始对弈</h2>
       </div>
-      <p>五种棋都按完整规则实现：合法走子校验、胜负与和棋判定、AI 对弈与提示。可以创建房间邀好友，也可以人机练习或同屏双人。</p>
+      <p>九种棋都按完整规则实现：合法走子校验、胜负与和棋判定、AI 对弈与提示。可以创建房间邀好友，也可以人机练习或同屏双人。</p>
     </div>
     <div class="game-grid">
       <article class="game-card">
@@ -417,6 +417,38 @@ h1, h2, h3, p { margin: 0; }
           <div class="game-title"><h3>国际跳棋</h3><span>DRAUGHTS</span></div>
           <p>8×8 英式跳棋，黑先；吃子必吃、可连跳、升王，对方无子可走判负，40 回合无吃子判和。</p>
           <div class="chips"><span>8×8</span><span>黑先</span><span>吃子必吃</span></div>
+        </div>
+      </article>
+      <article class="game-card">
+        <div class="game-pic"><img src="assets/reversi.jpg" width="1440" height="900" loading="lazy" alt="黑白棋对局界面"></div>
+        <div class="game-body">
+          <div class="game-title"><h3>黑白棋</h3><span>REVERSI</span></div>
+          <p>8×8 棋盘，黑先；落子夹住对方棋子即翻面，无子可下自动跳过，双方都无子可下时子多者胜。</p>
+          <div class="chips"><span>8×8</span><span>黑先</span><span>夹子翻转</span></div>
+        </div>
+      </article>
+      <article class="game-card">
+        <div class="game-pic"><img src="assets/connect4.jpg" width="1440" height="900" loading="lazy" alt="四子棋对局界面"></div>
+        <div class="game-body">
+          <div class="game-title"><h3>四子棋</h3><span>CONNECT FOUR</span></div>
+          <p>7 列 6 行，红先；选一列落子到最下方，横、竖、斜先连成四子者胜，下满判和。</p>
+          <div class="chips"><span>7×6</span><span>红先</span><span>四连即胜</span></div>
+        </div>
+      </article>
+      <article class="game-card">
+        <div class="game-pic"><img src="assets/doushouqi.jpg" width="1440" height="900" loading="lazy" alt="斗兽棋对局界面"></div>
+        <div class="game-body">
+          <div class="game-title"><h3>斗兽棋</h3><span>JUNGLE</span></div>
+          <p>7×9 棋盘，红先；象狮虎豹狼狗猫鼠大吃小、鼠吃象，狮虎跳河，陷阱降级，先入对方兽穴者胜。</p>
+          <div class="chips"><span>7×9</span><span>红先</span><span>入穴即胜</span></div>
+        </div>
+      </article>
+      <article class="game-card">
+        <div class="game-pic"><img src="assets/cncheckers.jpg" width="1440" height="900" loading="lazy" alt="中国跳棋对局界面"></div>
+        <div class="game-body">
+          <div class="game-title"><h3>中国跳棋</h3><span>CHINESE CHECKERS</span></div>
+          <p>六角星 121 格，红先；走一步或连续跳子，先把十枚棋子全部送进对面营地者胜。</p>
+          <div class="chips"><span>六角星</span><span>红先</span><span>连跳</span></div>
         </div>
       </article>
     </div>

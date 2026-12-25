@@ -234,7 +234,7 @@ a { color: inherit; text-decoration: none; }
 .eyebrow-dark::before { content: ""; width: 22px; height: 1px; background: var(--vermilion); }
 
 /* ============ 棋种卡片 ============ */
-.games-grid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 18px; }
+.games-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px; }
 .game-card {
   position: relative; background: var(--card); border: 1px solid var(--line); border-radius: var(--radius);
   padding: 16px 16px 18px; display: flex; flex-direction: column; min-width: 0;
@@ -256,6 +256,10 @@ a { color: inherit; text-decoration: none; }
 .gp-chess { background: linear-gradient(140deg, #3c3229, #6b5542); }
 .gp-go { background: linear-gradient(140deg, #e7c489, #c99b5a); }
 .gp-draughts { background: linear-gradient(140deg, #2c4a43, #1b332e); }
+.gp-reversi { background: linear-gradient(140deg, #2f7a5c, #1b5440); }
+.gp-connect4 { background: linear-gradient(140deg, #2e4d7d, #1b3054); }
+.gp-doushouqi { background: linear-gradient(140deg, #ead9b0, #d5ba84); }
+.gp-cncheckers { background: linear-gradient(140deg, #e9d3a6, #d2b27a); }
 .game-card h3 { font-family: var(--font-display); font-size: 25px; font-weight: 700; margin: 0; letter-spacing: 1px; }
 .game-card .en { font-family: var(--font-sans); font-size: 10px; letter-spacing: 2.5px; color: var(--muted); margin-top: 3px; }
 .game-card .desc { font-size: 13px; line-height: 1.7; color: var(--ink-2); margin: 10px 0 12px; flex: 1; }
@@ -993,6 +997,9 @@ a { color: inherit; text-decoration: none; }
 .cap-piece.dr-dark.dr-king { color: #ffd57a; }
 .cap-piece.dr-light.dr-king { color: #b23a2e; }
 .cap-piece.dr.dr-king::after { content: ""; position: absolute; inset: 3px; border-radius: 50%; border: 1.5px solid currentColor; opacity: .75; }
+.cap-piece.ds { background: radial-gradient(circle at 35% 30%, #fffdf4, #f4e8cc 68%, #dcc596); border: 1.5px solid rgba(110, 76, 30, .4); font-family: "STKaiti", "KaiTi", "Kaiti SC", "Songti SC", serif; font-weight: 700; font-size: 16px; line-height: 1; }
+.cap-piece.ds-red { color: #a8281c; border-color: rgba(168, 40, 28, .55); }
+.cap-piece.ds-dark { color: #202c3e; border-color: rgba(32, 44, 62, .55); }
 .cap-piece.go { width: 21px; height: 21px; }
 .cap-piece.go-black { background: radial-gradient(circle at 34% 30%, #6a6a6a, #1d1d1d 62%, #050505); box-shadow: inset 0 1px 2px rgba(255, 255, 255, .25), 0 1px 3px rgba(0, 0, 0, .45); }
 .cap-piece.go-white { background: radial-gradient(circle at 34% 30%, #ffffff, #f2ede0 62%, #c9c0ab); box-shadow: inset 0 1px 2px rgba(255, 255, 255, .7), 0 1px 3px rgba(60, 45, 25, .35); }

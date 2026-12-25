@@ -4,9 +4,13 @@ import java.util.ArrayList;
 import java.util.List;
 
 import qizishijie.games.Chess;
+import qizishijie.games.CnCheckers;
+import qizishijie.games.Connect4;
+import qizishijie.games.DouShouQi;
 import qizishijie.games.Draughts;
 import qizishijie.games.Go;
 import qizishijie.games.Gomoku;
+import qizishijie.games.Reversi;
 import qizishijie.games.Xiangqi;
 
 /** 棋种注册表。 */
@@ -20,6 +24,10 @@ public final class Games {
         list.add(new Chess());
         list.add(new Go());
         list.add(new Draughts());
+        list.add(new Reversi());
+        list.add(new Connect4());
+        list.add(new DouShouQi());
+        list.add(new CnCheckers());
         return list;
     }
 

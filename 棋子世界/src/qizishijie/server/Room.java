@@ -104,7 +104,8 @@ public class Room {
     }
 
     private boolean needsLegal() {
-        return "xiangqi".equals(gameId) || "chess".equals(gameId) || "draughts".equals(gameId);
+        return "xiangqi".equals(gameId) || "chess".equals(gameId) || "draughts".equals(gameId)
+                || "doushouqi".equals(gameId) || "cncheckers".equals(gameId);
     }
 
     /** 生成完整房间快照（JSON 字符串），每次调用 seq 自增。 */

@@ -19,7 +19,8 @@ function fmtClock(ms) {
 }
 
 // 吃子记录相关：能产生吃子的棋种、棋子到字符的映射
-const CAPTURE_GAMES = ['xiangqi', 'chess', 'draughts', 'go'];
+const CAPTURE_GAMES = ['xiangqi', 'chess', 'draughts', 'go', 'doushouqi'];
+const DS_CHAR = { 1: '鼠', 2: '猫', 3: '狗', 4: '狼', 5: '豹', 6: '虎', 7: '狮', 8: '象' };
 const XQ_CHAR = { K: ['帅', '将'], A: ['仕', '士'], B: ['相', '象'], N: ['马', '马'], R: ['车', '车'], C: ['炮', '炮'], P: ['兵', '卒'] };
 const CHESS_CHAR = { K: '♚', Q: '♛', R: '♜', B: '♝', N: '♞', P: '♟' };
 
@@ -226,7 +227,7 @@ function startRoom(root, code, session, navigate) {
   const musicBox = mountMusic(root);
 
   // 棋盘大小：滑块 / 加减按钮调整，记忆到本地
-  const DEFAULT_BOARD = gameId === 'xiangqi' ? 540 : 600;
+  const DEFAULT_BOARD = gameId === 'xiangqi' ? 540 : (gameId === 'doushouqi' ? 500 : 600);
   let boardSize = DEFAULT_BOARD;
   try {
     const saved = parseInt(localStorage.getItem('qz_board_size') || '', 10);
@@ -482,6 +483,10 @@ function startRoom(root, code, session, navigate) {
       const king = c.piece === c.piece.toUpperCase();
       cls += ' dr ' + (c.color === 'b' ? 'dr-dark' : 'dr-light') + (king ? ' dr-king' : '');
       body = king ? '♛' : '';
+    } else if (gameId === 'doushouqi') {
+      const col = c.piece.charAt(0);
+      cls += ' ds ' + (col === 'r' ? 'ds-red' : 'ds-dark');
+      body = DS_CHAR[parseInt(c.piece.charAt(1), 10)] || '?';
     } else if (gameId === 'go') {
       cls += ' go ' + (c.color === 'b' ? 'go-black' : 'go-white');
     }
@@ -663,7 +668,8 @@ function startRoom(root, code, session, navigate) {
         lcTxt = colorLabel(lc.color) + '长将 ' + lc.count + ' 次';
         if (lc.count >= (lc.warnAt || 3)) lcTxt += '（再长将 ' + ((lc.limit || 5) - lc.count) + ' 次判负）';
       }
-      const notes = [checkTxt, lcTxt].filter(Boolean).join(' · ');
+      const skipTxt = st.skipped ? colorLabel(st.skipped) + '无子可下，自动跳过' : '';
+      const notes = [checkTxt, lcTxt, skipTxt].filter(Boolean).join(' · ');
       if (snap.mode === 'online') {
         const mine = turn === myColor();
         badge.textContent = colorShort(turn);
@@ -875,7 +881,7 @@ function startRoom(root, code, session, navigate) {
     if (snap && selection) {
       const legal = snap.legal || [];
       const seen = {};
-      if (gameId === 'draughts') {
+      if (gameId === 'draughts' || gameId === 'cncheckers') {
         const prefix = selection.path || [];
         for (const m of legal) {
           if (m.from[0] !== selection.from[0] || m.from[1] !== selection.from[1]) continue;
@@ -949,7 +955,13 @@ function startRoom(root, code, session, navigate) {
       if (st.board[r][c] !== 0) return;
       if (st.ko && st.ko[0] === c && st.ko[1] === r) { toast('打劫：这里暂时不能落子', 'err'); return; }
       sendMove({ x: c, y: r });
-    } else if (gameId === 'draughts') {
+    } else if (gameId === 'reversi') {
+      if (st.board[r][c] !== 0) return;
+      sendMove({ x: c, y: r });
+    } else if (gameId === 'connect4') {
+      if (st.board[0][c] !== 0) return;
+      sendMove({ col: c });
+    } else if (gameId === 'draughts' || gameId === 'cncheckers') {
       const legal = snap.legal || [];
       if (selection) {
         const cand = (selection.path || []).concat([[r, c]]);

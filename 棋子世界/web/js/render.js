@@ -8,6 +8,14 @@ const KAI = '"STKaiti","KaiTi","Kaiti SC","Songti SC",serif';
 const SYMBOL = '"Segoe UI Symbol","Arial Unicode MS","Noto Sans Symbols 2","DejaVu Sans",serif';
 const SANS = '"PingFang SC","Microsoft YaHei",sans-serif';
 
+export const CN_LEN = [1, 2, 3, 4, 13, 12, 11, 10, 9, 10, 11, 12, 13, 4, 3, 2, 1];
+const CN_LEFT2 = [12, 11, 10, 9, 0, 1, 2, 3, 4, 3, 2, 1, 0, 9, 10, 11, 12];
+export const DS_ROWS = 9, DS_COLS = 7;
+
+export function cnPoint(layout, r, c) {
+  return { x: layout.ox + (CN_LEFT2[r] / 2 + c) * layout.cell, y: layout.oy + r * layout.dy };
+}
+
 export function getLayout(gameId, W) {
   if (gameId === 'xiangqi') {
     const m = Math.round(W * 0.078);
@@ -21,12 +29,58 @@ export function getLayout(gameId, W) {
     const cell = W / (n + 1);
     return { W, H: W, cell, ox: cell, oy: cell, type: 'grid' };
   }
+  if (gameId === 'reversi') {
+    const cell = W / 8;
+    return { W, H: W, cell, ox: 0, oy: 0, type: 'cell' };
+  }
+  if (gameId === 'connect4') {
+    const cell = W / 7;
+    return { W, H: Math.round(cell * 6), cell, ox: 0, oy: 0, type: 'connect4' };
+  }
+  if (gameId === 'doushouqi') {
+    const m = Math.round(W * 0.05);
+    const cell = (W - 2 * m) / 7;
+    return { W, H: Math.round(2 * m + 9 * cell), cell, ox: m, oy: m, type: 'doushouqi' };
+  }
+  if (gameId === 'cncheckers') {
+    const unit = W / 14;
+    const dy = unit * 0.866;
+    const my = unit * 0.62;
+    return { W, H: Math.round(2 * my + 16 * dy), cell: unit, ox: unit, oy: my, dy, type: 'hex' };
+  }
   const cell = W / 8;
   return { W, H: W, cell, ox: 0, oy: 0, type: 'cell' };
 }
 
 export function pointToCoord(gameId, layout, px, py) {
   const cell = layout.cell, ox = layout.ox, oy = layout.oy;
+  if (gameId === 'reversi') {
+    const r = Math.floor((py - oy) / cell), c = Math.floor((px - ox) / cell);
+    if (r < 0 || r > 7 || c < 0 || c > 7) return null;
+    return { r, c };
+  }
+  if (gameId === 'connect4') {
+    const c = Math.floor((px - ox) / cell);
+    if (c < 0 || c > 6) return null;
+    const r = Math.max(0, Math.min(5, Math.floor((py - oy) / cell)));
+    return { r, c };
+  }
+  if (gameId === 'doushouqi') {
+    const r = Math.floor((py - oy) / cell), c = Math.floor((px - ox) / cell);
+    if (r < 0 || r > 8 || c < 0 || c > 6) return null;
+    return { r, c };
+  }
+  if (gameId === 'cncheckers') {
+    let best = null, bd = layout.cell * 0.56;
+    for (let r = 0; r < 17; r++) {
+      for (let c = 0; c < CN_LEN[r]; c++) {
+        const p = cnPoint(layout, r, c);
+        const d = Math.hypot(px - p.x, py - p.y);
+        if (d < bd) { bd = d; best = { r, c }; }
+      }
+    }
+    return best;
+  }
   if (layout.type === 'cell') {
     const c = Math.floor((px - ox) / cell);
     const r = Math.floor((py - oy) / cell);
@@ -585,6 +639,262 @@ function drawDraughts(ctx, layout, snapshot, ui, flip) {
   }
 }
 
+// ================= 黑白棋 =================
+function drawReversi(ctx, layout, snapshot, ui) {
+  const { W, H, cell } = layout;
+  const st = snapshot.state;
+  const g = ctx.createLinearGradient(0, 0, W, H);
+  g.addColorStop(0, '#2f7a5c'); g.addColorStop(1, '#1b5440');
+  ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+  ctx.save();
+  ctx.strokeStyle = 'rgba(10, 38, 28, .55)';
+  ctx.lineWidth = Math.max(1, W / 430);
+  for (let i = 0; i <= 8; i++) {
+    ctx.beginPath(); ctx.moveTo(i * cell, 0); ctx.lineTo(i * cell, H); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(0, i * cell); ctx.lineTo(W, i * cell); ctx.stroke();
+  }
+  ctx.fillStyle = 'rgba(8, 30, 22, .65)';
+  for (const [r, c] of [[2, 2], [2, 6], [6, 2], [6, 6]]) {
+    ctx.beginPath(); ctx.arc((c + 0.5) * cell, (r + 0.5) * cell, cell * 0.06, 0, Math.PI * 2); ctx.fill();
+  }
+  ctx.restore();
+  const R = cell * 0.4;
+  for (let r = 0; r < 8; r++) for (let c = 0; c < 8; c++) {
+    const v = st.board[r][c];
+    if (!v) continue;
+    drawStone(ctx, (c + 0.5) * cell, (r + 0.5) * cell, R, v === 1 ? 'b' : 'w');
+  }
+  const lm = st.lastMove;
+  if (lm) ring(ctx, (lm.x + 0.5) * cell, (lm.y + 0.5) * cell, R * 1.14, '#ffd98a', Math.max(1.8, cell * 0.05), true);
+  if (ui.hintMove && ui.hintMove.x != null) {
+    drawHintPoint(ctx, (ui.hintMove.x + 0.5) * cell, (ui.hintMove.y + 0.5) * cell, R * 1.25, '#ffd98a');
+  }
+}
+
+// ================= 四子棋 =================
+function drawConnect4(ctx, layout, snapshot, ui) {
+  const { W, H, cell } = layout;
+  const st = snapshot.state;
+  const g = ctx.createLinearGradient(0, 0, 0, H);
+  g.addColorStop(0, '#2e4d7d'); g.addColorStop(1, '#1b3054');
+  ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+  const R = cell * 0.37;
+  for (let r = 0; r < 6; r++) for (let c = 0; c < 7; c++) {
+    const cx = (c + 0.5) * cell, cy = (r + 0.5) * cell;
+    ctx.save();
+    ctx.beginPath(); ctx.arc(cx, cy, R, 0, Math.PI * 2);
+    ctx.fillStyle = '#0d1a2e'; ctx.fill();
+    ctx.lineWidth = Math.max(1.5, cell * 0.05);
+    ctx.strokeStyle = 'rgba(140, 182, 235, .42)'; ctx.stroke();
+    const ig = ctx.createRadialGradient(cx - R * 0.3, cy - R * 0.3, R * 0.1, cx, cy, R);
+    ig.addColorStop(0, 'rgba(0, 0, 0, 0)'); ig.addColorStop(1, 'rgba(0, 0, 0, .45)');
+    ctx.beginPath(); ctx.arc(cx, cy, R * 0.93, 0, Math.PI * 2); ctx.fillStyle = ig; ctx.fill();
+    const v = st.board[r][c];
+    if (v) {
+      const cg = ctx.createRadialGradient(cx - R * 0.32, cy - R * 0.36, R * 0.12, cx, cy, R * 0.92);
+      if (v === 1) { cg.addColorStop(0, '#ff9c8b'); cg.addColorStop(0.5, '#e2432f'); cg.addColorStop(1, '#8b180f'); }
+      else { cg.addColorStop(0, '#8a93a5'); cg.addColorStop(0.5, '#2c3442'); cg.addColorStop(1, '#0a0e16'); }
+      ctx.beginPath(); ctx.arc(cx, cy, R * 0.9, 0, Math.PI * 2); ctx.fillStyle = cg; ctx.fill();
+      ctx.beginPath(); ctx.ellipse(cx - R * 0.3, cy - R * 0.36, R * 0.26, R * 0.15, -0.6, 0, Math.PI * 2);
+      ctx.fillStyle = 'rgba(255, 255, 255, .3)'; ctx.fill();
+    }
+    ctx.restore();
+  }
+  const lm = st.lastMove;
+  if (lm) ring(ctx, (lm.x + 0.5) * cell, (lm.y + 0.5) * cell, R * 1.04, '#ffe08a', Math.max(2, cell * 0.05), true);
+  if (ui.hintMove && ui.hintMove.col != null) {
+    const c = ui.hintMove.col;
+    let r = 0; while (r < 6 && st.board[r][c] !== 0) r++;
+    if (r < 6) drawHintPoint(ctx, (c + 0.5) * cell, (r + 0.5) * cell, R * 1.02, '#ffe08a');
+  }
+  if (ui.hover && ui.hover.col != null && !st.over) {
+    const c = ui.hover.col;
+    let r = 0; while (r < 6 && st.board[r][c] !== 0) r++;
+    if (r < 6) {
+      ctx.save(); ctx.globalAlpha = 0.4;
+      ctx.beginPath(); ctx.arc((c + 0.5) * cell, (r + 0.5) * cell, R * 0.9, 0, Math.PI * 2);
+      ctx.fillStyle = st.turn === 'r' ? '#ff6b55' : '#5b6b86'; ctx.fill(); ctx.restore();
+    }
+  }
+}
+
+// ================= 斗兽棋 =================
+const DS_NAMES = { 1: '鼠', 2: '猫', 3: '狗', 4: '狼', 5: '豹', 6: '虎', 7: '狮', 8: '象' };
+function dsWater(r, c) { return r >= 3 && r <= 5 && ((c >= 1 && c <= 2) || (c >= 4 && c <= 5)); }
+function dsDen(r, c) { if (r === 8 && c === 3) return 'r'; if (r === 0 && c === 3) return 'b'; return 0; }
+function dsTrap(r, c) {
+  if ((r === 8 && (c === 2 || c === 4)) || (r === 7 && c === 3)) return 'r';
+  if ((r === 0 && (c === 2 || c === 4)) || (r === 1 && c === 3)) return 'b';
+  return 0;
+}
+
+function drawDouShouQi(ctx, layout, snapshot, ui) {
+  const { W, H, cell, ox, oy } = layout;
+  const st = snapshot.state;
+  wood(ctx, W, H, '#ead9b0', '#d5ba84');
+  // 特殊格：河、陷阱、兽穴
+  ctx.save();
+  for (let r = 0; r < 9; r++) for (let c = 0; c < 7; c++) {
+    const x = ox + c * cell, y = oy + r * cell;
+    if (dsWater(r, c)) {
+      const wg = ctx.createLinearGradient(x, y, x, y + cell);
+      wg.addColorStop(0, '#86c8e2'); wg.addColorStop(1, '#4d9cc4');
+      ctx.fillStyle = wg; ctx.fillRect(x, y, cell, cell);
+    } else if (dsTrap(r, c)) {
+      const tc = dsTrap(r, c) === 'r' ? 'rgba(186, 74, 52, .32)' : 'rgba(46, 60, 92, .3)';
+      ctx.fillStyle = tc; ctx.fillRect(x, y, cell, cell);
+      ctx.strokeStyle = dsTrap(r, c) === 'r' ? 'rgba(150, 46, 30, .55)' : 'rgba(30, 42, 72, .5)';
+      ctx.lineWidth = Math.max(1, cell * 0.025);
+      for (let k = -1; k < 2; k++) {
+        ctx.beginPath(); ctx.moveTo(x + cell * (0.12 + k * 0.34), y + cell * 0.88);
+        ctx.lineTo(x + cell * (0.46 + k * 0.34), y + cell * 0.12); ctx.stroke();
+      }
+    } else if (dsDen(r, c)) {
+      ctx.fillStyle = dsDen(r, c) === 'r' ? 'rgba(186, 58, 46, .4)' : 'rgba(40, 54, 86, .38)';
+      ctx.fillRect(x, y, cell, cell);
+    }
+  }
+  ctx.fillStyle = 'rgba(18, 72, 104, .55)';
+  ctx.font = 'bold ' + Math.round(cell * 0.46) + 'px ' + KAI;
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.fillText('河', ox + 1.5 * cell, oy + 4.5 * cell);
+  ctx.fillText('河', ox + 4.5 * cell, oy + 4.5 * cell);
+  for (let r = 0; r < 9; r++) for (let c = 0; c < 7; c++) {
+    if (!dsDen(r, c)) continue;
+    ctx.fillStyle = dsDen(r, c) === 'r' ? 'rgba(140, 34, 24, .62)' : 'rgba(26, 38, 66, .6)';
+    ctx.font = 'bold ' + Math.round(cell * 0.36) + 'px ' + KAI;
+    ctx.fillText('穴', ox + (c + 0.5) * cell, oy + (r + 0.5) * cell);
+  }
+  // 网格
+  ctx.strokeStyle = 'rgba(96, 68, 30, .42)';
+  ctx.lineWidth = Math.max(1, cell * 0.02);
+  for (let r = 0; r <= 9; r++) { ctx.beginPath(); ctx.moveTo(ox, oy + r * cell); ctx.lineTo(ox + 7 * cell, oy + r * cell); ctx.stroke(); }
+  for (let c = 0; c <= 7; c++) { ctx.beginPath(); ctx.moveTo(ox + c * cell, oy); ctx.lineTo(ox + c * cell, oy + 9 * cell); ctx.stroke(); }
+  ctx.strokeStyle = 'rgba(92, 58, 22, .8)';
+  ctx.lineWidth = Math.max(2, cell * 0.05);
+  ctx.strokeRect(ox, oy, 7 * cell, 9 * cell);
+  ctx.restore();
+
+  const R = cell * 0.42;
+  // 上一步起点 / 选中 / 目标
+  const last = st.lastMove;
+  if (last && last.from) {
+    for (const q of [last.from, last.to]) {
+      const px = ox + (q[1] + 0.5) * cell, py = oy + (q[0] + 0.5) * cell;
+      corners(ctx, px, py, R * 1.08, 'rgba(194, 160, 97, .95)', R * 0.36, 2.4);
+    }
+  }
+  if (ui.selected) {
+    const px = ox + (ui.selected.from[1] + 0.5) * cell, py = oy + (ui.selected.from[0] + 0.5) * cell;
+    ring(ctx, px, py, R * 1.18, '#c2a061', 3, true);
+  }
+  if (ui.targets) {
+    for (const t of ui.targets) {
+      const px = ox + (t.c + 0.5) * cell, py = oy + (t.r + 0.5) * cell;
+      if (t.capture) ring(ctx, px, py, R * 1.18, 'rgba(178, 58, 46, .88)', 3, false);
+      else {
+        ctx.save();
+        ctx.beginPath(); ctx.arc(px, py, R * 0.3, 0, Math.PI * 2);
+        ctx.fillStyle = 'rgba(178, 58, 46, .72)'; ctx.fill(); ctx.restore();
+      }
+    }
+  }
+  // 棋子
+  for (let r = 0; r < 9; r++) for (let c = 0; c < 7; c++) {
+    const p = st.board[r][c];
+    if (!p) continue;
+    const isRed = p.charAt(0) === 'r';
+    const lv = parseInt(p.charAt(1), 10);
+    const cx = ox + (c + 0.5) * cell, cy = oy + (r + 0.5) * cell;
+    ctx.save();
+    ctx.beginPath(); ctx.arc(cx, cy + R * 0.1, R, 0, Math.PI * 2);
+    ctx.fillStyle = 'rgba(40, 24, 8, .28)'; ctx.fill();
+    const g = ctx.createRadialGradient(cx - R * 0.3, cy - R * 0.34, R * 0.1, cx, cy, R);
+    g.addColorStop(0, '#fffdf4'); g.addColorStop(0.68, '#f4e8cc'); g.addColorStop(1, '#dcc596');
+    ctx.beginPath(); ctx.arc(cx, cy, R, 0, Math.PI * 2); ctx.fillStyle = g; ctx.fill();
+    ctx.lineWidth = Math.max(1.6, R * 0.11);
+    ctx.strokeStyle = isRed ? '#b02a1e' : '#263246'; ctx.stroke();
+    ctx.beginPath(); ctx.arc(cx, cy, R * 0.8, 0, Math.PI * 2);
+    ctx.lineWidth = 1;
+    ctx.strokeStyle = isRed ? 'rgba(176, 42, 30, .5)' : 'rgba(38, 50, 70, .48)'; ctx.stroke();
+    ctx.font = 'bold ' + Math.round(R * 1.02) + 'px ' + KAI;
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillStyle = isRed ? '#a8281c' : '#202c3e';
+    ctx.fillText(DS_NAMES[lv] || '?', cx, cy + R * 0.06);
+    ctx.restore();
+  }
+  if (ui.hintMove && ui.hintMove.from) {
+    const a = { x: ox + (ui.hintMove.from[1] + 0.5) * cell, y: oy + (ui.hintMove.from[0] + 0.5) * cell };
+    const b = { x: ox + (ui.hintMove.to[1] + 0.5) * cell, y: oy + (ui.hintMove.to[0] + 0.5) * cell };
+    arrow(ctx, a.x, a.y, b.x, b.y, '#c9352a', Math.max(2.5, cell * 0.07));
+    drawHintPoint(ctx, a.x, a.y, R * 1.2, '#c9352a');
+    drawHintPoint(ctx, b.x, b.y, R * 1.2, '#c9352a');
+  }
+}
+
+// ================= 中国跳棋 =================
+function drawCnCheckers(ctx, layout, snapshot, ui) {
+  const { W, H, cell: u } = layout;
+  const st = snapshot.state;
+  wood(ctx, W, H, '#e9d3a6', '#d2b27a');
+  ctx.save();
+  for (let r = 0; r < 17; r++) for (let c = 0; c < CN_LEN[r]; c++) {
+    const p = cnPoint(layout, r, c);
+    ctx.beginPath(); ctx.arc(p.x, p.y, u * 0.45, 0, Math.PI * 2);
+    ctx.fillStyle = 'rgba(255, 251, 238, .62)'; ctx.fill();
+    ctx.lineWidth = Math.max(0.8, u * 0.035); ctx.strokeStyle = 'rgba(120, 86, 40, .32)'; ctx.stroke();
+    if (r <= 3) { ctx.beginPath(); ctx.arc(p.x, p.y, u * 0.42, 0, Math.PI * 2); ctx.fillStyle = 'rgba(186, 58, 46, .1)'; ctx.fill(); }
+    else if (r >= 13) { ctx.beginPath(); ctx.arc(p.x, p.y, u * 0.42, 0, Math.PI * 2); ctx.fillStyle = 'rgba(38, 52, 74, .12)'; ctx.fill(); }
+  }
+  ctx.restore();
+  // 棋子
+  for (let r = 0; r < 17; r++) for (let c = 0; c < CN_LEN[r]; c++) {
+    const v = st.board[r][c];
+    if (v === '.' || !v) continue;
+    const p = cnPoint(layout, r, c);
+    const R = u * 0.34;
+    ctx.save();
+    ctx.beginPath(); ctx.arc(p.x, p.y + R * 0.14, R, 0, Math.PI * 2);
+    ctx.fillStyle = 'rgba(40, 24, 8, .3)'; ctx.fill();
+    const g = ctx.createRadialGradient(p.x - R * 0.34, p.y - R * 0.38, R * 0.1, p.x, p.y, R * 1.02);
+    if (v === 'r') { g.addColorStop(0, '#ffb3a3'); g.addColorStop(0.45, '#d63c2b'); g.addColorStop(1, '#7e150d'); }
+    else { g.addColorStop(0, '#93a0b6'); g.addColorStop(0.45, '#313c4e'); g.addColorStop(1, '#0b1018'); }
+    ctx.beginPath(); ctx.arc(p.x, p.y, R, 0, Math.PI * 2); ctx.fillStyle = g; ctx.fill();
+    ctx.beginPath(); ctx.ellipse(p.x - R * 0.32, p.y - R * 0.38, R * 0.28, R * 0.16, -0.6, 0, Math.PI * 2);
+    ctx.fillStyle = 'rgba(255, 255, 255, .42)'; ctx.fill();
+    ctx.restore();
+  }
+  // 上一手：起点 + 终点角标
+  const lm = st.lastMove;
+  if (lm && lm.from) {
+    const a = cnPoint(layout, lm.from[0], lm.from[1]);
+    corners(ctx, a.x, a.y, u * 0.46, 'rgba(194, 160, 97, .95)', u * 0.18, 2.2);
+    const lp = lm.path && lm.path.length ? lm.path[lm.path.length - 1] : lm.from;
+    const b = cnPoint(layout, lp[0], lp[1]);
+    corners(ctx, b.x, b.y, u * 0.46, 'rgba(194, 160, 97, .95)', u * 0.18, 2.2);
+  }
+  if (ui.selected) {
+    const p = cnPoint(layout, ui.selected.from[0], ui.selected.from[1]);
+    ring(ctx, p.x, p.y, u * 0.46, '#c2a061', 3, true);
+  }
+  if (ui.targets) {
+    for (const t of ui.targets) {
+      const p = cnPoint(layout, t.r, t.c);
+      ring(ctx, p.x, p.y, u * 0.44, 'rgba(178, 58, 46, .9)', 2.6, false);
+      ctx.save(); ctx.beginPath(); ctx.arc(p.x, p.y, u * 0.12, 0, Math.PI * 2);
+      ctx.fillStyle = 'rgba(178, 58, 46, .75)'; ctx.fill(); ctx.restore();
+    }
+  }
+  if (ui.hintMove && ui.hintMove.from) {
+    const a = cnPoint(layout, ui.hintMove.from[0], ui.hintMove.from[1]);
+    const lp = ui.hintMove.path && ui.hintMove.path.length ? ui.hintMove.path[ui.hintMove.path.length - 1] : ui.hintMove.from;
+    const b = cnPoint(layout, lp[0], lp[1]);
+    arrow(ctx, a.x, a.y, b.x, b.y, '#c9352a', Math.max(2.5, u * 0.085));
+    drawHintPoint(ctx, a.x, a.y, u * 0.46, '#c9352a');
+    drawHintPoint(ctx, b.x, b.y, u * 0.46, '#c9352a');
+  }
+}
+
 export function drawBoard(canvas, snapshot, ui) {
   const gameId = snapshot.game;
   const W = Math.max(240, Math.round(canvas.clientWidth || 560));
@@ -606,6 +916,11 @@ export function drawBoard(canvas, snapshot, ui) {
   else if (gameId === 'go') drawGo(ctx, layout, snapshot, ui);
   else if (gameId === 'xiangqi') drawXiangqi(ctx, layout, snapshot, ui, flip);
   else if (gameId === 'chess') drawChess(ctx, layout, snapshot, ui, flip);
+  else if (gameId === 'draughts') drawDraughts(ctx, layout, snapshot, ui, flip);
+  else if (gameId === 'reversi') drawReversi(ctx, layout, snapshot, ui);
+  else if (gameId === 'connect4') drawConnect4(ctx, layout, snapshot, ui);
+  else if (gameId === 'doushouqi') drawDouShouQi(ctx, layout, snapshot, ui);
+  else if (gameId === 'cncheckers') drawCnCheckers(ctx, layout, snapshot, ui);
   else drawDraughts(ctx, layout, snapshot, ui, flip);
   if (flip) ctx.restore();
   return layout;

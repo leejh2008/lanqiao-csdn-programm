@@ -18,6 +18,11 @@ function fmtClock(ms) {
   return m + ':' + (r < 10 ? '0' : '') + r;
 }
 
+// 吃子记录相关：能产生吃子的棋种、棋子到字符的映射
+const CAPTURE_GAMES = ['xiangqi', 'chess', 'draughts', 'go'];
+const XQ_CHAR = { K: ['帅', '将'], A: ['仕', '士'], B: ['相', '象'], N: ['马', '马'], R: ['车', '车'], C: ['炮', '炮'], P: ['兵', '卒'] };
+const CHESS_CHAR = { K: '♚', Q: '♛', R: '♜', B: '♝', N: '♞', P: '♟' };
+
 export function mountGame(root, code, navigate) {
   const session = loadSession(code);
   if (!session) return renderJoin(root, code, navigate);
@@ -149,8 +154,13 @@ function startRoom(root, code, session, navigate) {
         <div class="board-wrap ${gameId === 'xiangqi' ? 'xiangqi' : ''}" id="board-wrap">
           <canvas class="board-canvas" id="board"></canvas>
           <div class="check-banner hidden" id="check-banner" role="alert" aria-live="assertive">
-            <span class="check-word">将军</span>
-            <span class="check-sub" id="check-sub"></span>
+            <div class="check-ink" aria-hidden="true"></div>
+            <div class="check-slash" aria-hidden="true"></div>
+            <div class="check-word" aria-hidden="true">
+              <span class="cw cw1">将</span><span class="cw cw2">军</span>
+            </div>
+            <div class="check-seal" aria-hidden="true">CHECK</div>
+            <div class="check-sub" id="check-sub"></div>
           </div>
           <div class="board-overlay hidden" id="board-overlay"></div>
         </div>
@@ -170,6 +180,21 @@ function startRoom(root, code, session, navigate) {
           <div class="actions-grid" id="actions"></div>
           <div class="rules-note">${escapeHtml(g.rules)}</div>
         </div>
+        ${CAPTURE_GAMES.includes(gameId) ? `
+        <div class="panel-card captures-card" id="captures-card">
+          <div class="panel-title captures-title">
+            <span>吃子记录</span>
+            <span class="cap-total" id="cap-total"></span>
+          </div>
+          <div class="cap-row">
+            <div class="cap-head"><i class="cap-dot mine"></i><span id="cap-label-mine">我方被吃</span><span class="cap-latest hidden" id="cap-latest-mine"></span><span class="cap-num" id="cap-num-mine"></span></div>
+            <div class="cap-pieces" id="cap-mine"></div>
+          </div>
+          <div class="cap-row">
+            <div class="cap-head"><i class="cap-dot opp"></i><span id="cap-label-opp">对方被吃</span><span class="cap-latest hidden" id="cap-latest-opp"></span><span class="cap-num" id="cap-num-opp"></span></div>
+            <div class="cap-pieces" id="cap-opp"></div>
+          </div>
+        </div>` : ''}
         ${(session.mode || 'online') === 'online' ? `
         <div class="panel-card chat-card" id="chat-card">
           <div class="panel-title chat-title"><span>对局聊天</span><span class="chat-unread hidden" id="chat-unread"></span></div>
@@ -431,6 +456,7 @@ function startRoom(root, code, session, navigate) {
     renderStatus();
     renderActions();
     renderHistory();
+    renderCaptures();
     if (chatUi) chatUi.render();
     renderCheckBanner();
     renderOverlay();
@@ -438,7 +464,78 @@ function startRoom(root, code, session, navigate) {
     updateClocks();
   }
 
-  // ---------- 棋盘上的「将军」大字提示 ----------
+  // ---------- 吃子记录：我方 / 对方分栏，上一步被吃的子高亮 ----------
+  function capturePieceHtml(c) {
+    const latest = c.ply === snap.ply;
+    let cls = 'cap-piece';
+    let body = '';
+    if (gameId === 'xiangqi') {
+      const col = c.piece.charAt(0);
+      const pair = XQ_CHAR[c.piece.charAt(1)] || ['?', '?'];
+      cls += ' xq ' + (col === 'r' ? 'xq-red' : 'xq-dark');
+      body = pair[col === 'r' ? 0 : 1];
+    } else if (gameId === 'chess') {
+      const col = c.piece.charAt(0);
+      cls += ' ch ' + (col === 'w' ? 'ch-light' : 'ch-dark');
+      body = CHESS_CHAR[c.piece.charAt(1)] || '?';
+    } else if (gameId === 'draughts') {
+      const king = c.piece === c.piece.toUpperCase();
+      cls += ' dr ' + (c.color === 'b' ? 'dr-dark' : 'dr-light') + (king ? ' dr-king' : '');
+      body = king ? '♛' : '';
+    } else if (gameId === 'go') {
+      cls += ' go ' + (c.color === 'b' ? 'go-black' : 'go-white');
+    }
+    if (latest) cls += ' latest';
+    return `<span class="${cls}">${body}</span>`;
+  }
+
+  function capturesHtml(list) {
+    if (!list.length) return '<span class="cap-empty">暂无</span>';
+    if (gameId === 'go') {
+      // 围棋提子一次可能很多，按「非最新 / 最新」汇总成圆子 + 数量
+      const fresh = list.filter((c) => c.ply === snap.ply);
+      const rest = list.filter((c) => c.ply !== snap.ply);
+      const dot = (c, extra) => `<span class="cap-piece go ${c.color === 'b' ? 'go-black' : 'go-white'}${extra}"></span>`;
+      let html = '';
+      if (rest.length) html += `${dot(rest[0], '')}<span class="cap-mult">×${rest.length}</span>`;
+      if (fresh.length) html += `${dot(fresh[0], ' latest')}<span class="cap-mult latest">×${fresh.length}<em>最新</em></span>`;
+      return html;
+    }
+    return list.map(capturePieceHtml).join('');
+  }
+
+  function renderCaptures() {
+    if (!CAPTURE_GAMES.includes(gameId)) return;
+    const mine = myColor();
+    const g = GAMES[gameId] || {};
+    const other = mine === g.first ? g.second : g.first;
+    const all = snap.captures || [];
+    const mineList = all.filter((c) => c.color === mine);
+    const oppList = all.filter((c) => c.color !== mine);
+    const localMode = snap.mode === 'local';
+    const lmine = $('cap-label-mine');
+    const lopp = $('cap-label-opp');
+    if (lmine) lmine.textContent = localMode ? colorLabel(mine) + '被吃' : '我方被吃';
+    if (lopp) lopp.textContent = localMode ? colorLabel(other) + '被吃' : '对方被吃';
+    const fill = (key, list) => {
+      const box = $('cap-' + key);
+      if (box) box.innerHTML = capturesHtml(list);
+      const num = $('cap-num-' + key);
+      if (num) num.textContent = list.length ? list.length + ' 枚' : '';
+      const badge = $('cap-latest-' + key);
+      const fresh = list.filter((c) => c.ply === snap.ply).length;
+      if (badge) {
+        badge.textContent = fresh ? '上一步 +' + fresh : '';
+        badge.classList.toggle('hidden', !fresh);
+      }
+    };
+    fill('mine', mineList);
+    fill('opp', oppList);
+    const total = $('cap-total');
+    if (total) total.textContent = all.length ? '共 ' + all.length + ' 枚' : '';
+  }
+
+  // ---------- 棋盘正中的「将军」大字提示 ----------
   let lastCheckKey = '';
   function renderCheckBanner() {
     const el = $('check-banner');
@@ -446,14 +543,23 @@ function startRoom(root, code, session, navigate) {
     const st = snap.state;
     const on = snap.status === 'playing' && !!st.check;
     el.classList.toggle('hidden', !on);
-    if (!on) { lastCheckKey = ''; return; }
+    if (!on) {
+      lastCheckKey = '';
+      wrap.classList.remove('check-shake');
+      return;
+    }
+    // 字号跟着棋盘宽度走：约每字 26% 棋盘宽
+    const w = canvas.clientWidth || wrap.clientWidth;
+    el.style.setProperty('--check-size', Math.max(56, Math.round(w * 0.26)) + 'px');
     const key = st.check + ':' + st.turn + ':' + st.count;
     if (key === lastCheckKey) return;
     lastCheckKey = key;
-    $('check-sub').textContent = colorLabel(st.check) + '被将，请应将';
+    $('check-sub').textContent = colorLabel(st.check) + '被将 · 请应将';
     el.classList.remove('pop');
+    wrap.classList.remove('check-shake');
     void el.offsetWidth;
     el.classList.add('pop');
+    wrap.classList.add('check-shake');
   }
 
   function showLongCheckWarn(text) {
@@ -1090,7 +1196,12 @@ function startRoom(root, code, session, navigate) {
   }
 
   // ---------- 尺寸与计时器 ----------
-  const ro = new ResizeObserver(() => scheduleDraw());
+  const ro = new ResizeObserver(() => {
+    scheduleDraw();
+    // 棋盘尺寸变了要同步「将军」大字字号
+    const cb = $('check-banner');
+    if (cb && !cb.classList.contains('hidden')) renderCheckBanner();
+  });
   ro.observe(wrap);
   window.addEventListener('resize', scheduleDraw);
   const clockTimer = setInterval(() => { if (!disposed) { updateClocks(); checkStepRemind(); } }, 100);

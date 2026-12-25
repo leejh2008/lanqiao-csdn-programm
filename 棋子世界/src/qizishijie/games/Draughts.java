@@ -385,4 +385,15 @@ public class Draughts extends Game {
         sb.append('}');
         return sb.toString();
     }
+
+    @Override public String[][] boardGrid(Object o) {
+        char[][] b = ((State) o).board;
+        String[][] out = new String[b.length][b.length];
+        for (int r = 0; r < b.length; r++) {
+            for (int c = 0; c < b.length; c++) {
+                if (b[r][c] != 0) out[r][c] = String.valueOf(b[r][c]);
+            }
+        }
+        return out;
+    }
 }

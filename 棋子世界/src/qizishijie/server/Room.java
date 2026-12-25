@@ -33,6 +33,10 @@ public class Room {
     public Object state;
     public final List<Object> history = new ArrayList<Object>();
     public final List<String> labels = new ArrayList<String>();
+    /** 已被吃掉的棋子：{color, piece, ply, x, y}，ply 为该步序号（从 1 开始，对应棋谱条数）。 */
+    public final List<Map<String, Object>> captures = new ArrayList<Map<String, Object>>();
+    /** 与 history / labels 平行：每一手吃掉了几个棋子，悔棋时按此回退 captures。 */
+    public final List<Integer> capCounts = new ArrayList<Integer>();
     public Clock clock;
     public long mainMs = 0; // 发起人选择的总时长（毫秒），0 表示棋种默认
 
@@ -120,6 +124,8 @@ public class Room {
         snap.put("clock", Json.raw(clock.toJson(now)));
         if (needsLegal() && "playing".equals(status)) snap.put("legal", game.legalMoves(state));
         snap.put("labels", new ArrayList<String>(labels));
+        snap.put("captures", new ArrayList<Map<String, Object>>(captures));
+        snap.put("ply", labels.size());
         if (pendingType == null) snap.put("pending", null);
         else {
             Map<String, Object> p = new LinkedHashMap<String, Object>();

@@ -48,6 +48,14 @@ public abstract class Game {
         return new java.util.ArrayList<Map<String, Object>>();
     }
 
+    /**
+     * 当前盘面的只读拷贝（行×列，null 表示空格，其余为棋子编码，首字符是所属颜色）。
+     * 服务端用它对比落子前后盘面，记录被吃掉的棋子；无盘面的棋种返回 null。
+     */
+    public String[][] boardGrid(Object s) {
+        return null;
+    }
+
     /** 状态序列化为 JSON 字符串。 */
     public abstract String stateJson(Object s);
 

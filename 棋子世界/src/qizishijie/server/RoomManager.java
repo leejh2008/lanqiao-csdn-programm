@@ -410,6 +410,7 @@ public class RoomManager {
         r.history.add(prev);
         r.labels.add(label);
         r.state = next;
+        recordCaptures(r, prev, next, mover);
         r.hint = null;
         r.pendingType = null;
         r.pendingBy = null;
@@ -592,10 +593,50 @@ public class RoomManager {
         broadcast(r);
     }
 
+    /**
+     * 对比落子前后盘面：原先属于对方、现在不在该格的棋子，就是本手被吃掉的棋子
+     * （该格被吃掉后可能变成空格，也可能被吃子方占据）。
+     * 己方棋子只是移动（走子、易位、王棋升变），颜色等于落子方，直接跳过。
+     * 围棋提子整块消失会逐个记下。
+     */
+    private void recordCaptures(Room r, Object prev, Object next, String mover) {
+        String[][] a = r.game.boardGrid(prev);
+        String[][] b = r.game.boardGrid(next);
+        int added = 0;
+        int ply = r.labels.size();
+        if (a != null && b != null) {
+            int rows = Math.min(a.length, b.length);
+            for (int y = 0; y < rows; y++) {
+                if (a[y] == null || b[y] == null) continue;
+                int cols = Math.min(a[y].length, b[y].length);
+                for (int x = 0; x < cols; x++) {
+                    String before = a[y][x];
+                    if (before == null) continue;
+                    String color = before.substring(0, 1).toLowerCase();
+                    if (color.equals(mover)) continue;
+                    if (before.equals(b[y][x])) continue; // 还停在原地，没被吃
+                    Map<String, Object> c = new LinkedHashMap<String, Object>();
+                    c.put("color", color);
+                    c.put("piece", before);
+                    c.put("ply", ply);
+                    c.put("x", x);
+                    c.put("y", y);
+                    r.captures.add(c);
+                    added++;
+                }
+            }
+        }
+        r.capCounts.add(added);
+    }
+
     private void restoreOne(Room r) {
         if (r.history.isEmpty()) return;
         r.state = r.history.remove(r.history.size() - 1);
         if (!r.labels.isEmpty()) r.labels.remove(r.labels.size() - 1);
+        if (!r.capCounts.isEmpty()) {
+            int n = r.capCounts.remove(r.capCounts.size() - 1);
+            for (int i = 0; i < n && !r.captures.isEmpty(); i++) r.captures.remove(r.captures.size() - 1);
+        }
         r.clock.turnStart = System.currentTimeMillis();
         r.hint = null;
         r.status = "playing";
@@ -657,6 +698,8 @@ public class RoomManager {
         r.state = r.game.createState();
         r.history.clear();
         r.labels.clear();
+        r.captures.clear();
+        r.capCounts.clear();
         r.clock = Clock.create(r.gameId, r.mainMs);
         r.hint = null;
         r.pendingType = null;

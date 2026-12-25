@@ -563,4 +563,11 @@ public class Xiangqi extends Game {
         sb.append('}');
         return sb.toString();
     }
+
+    @Override public String[][] boardGrid(Object o) {
+        String[][] b = ((State) o).board;
+        String[][] out = new String[b.length][];
+        for (int r = 0; r < b.length; r++) out[r] = b[r].clone();
+        return out;
+    }
 }

@@ -791,6 +791,7 @@ a { color: inherit; text-decoration: none; }
 .music-fab .music-label { font-size: 10px; letter-spacing: 1px; opacity: .85; }
 .music-fab.playing { background: linear-gradient(145deg, #c95444, #a02f24); border-color: rgba(255, 220, 180, .55); }
 .music-fab.playing .music-note { animation: musicPulse 1.6s ease-in-out infinite; }
+.music-fab.auto .music-note { animation: musicPulse 1.8s ease-in-out infinite; }
 @keyframes musicPulse { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.18); } }
 
 .music-panel {
@@ -827,30 +828,193 @@ a { color: inherit; text-decoration: none; }
   .step-clock { font-size: 11px; }
 }
 
-/* ============ 棋盘上的「将军」提示 ============ */
+/* ============ 棋盘正中「将军」大字（毛笔 + 泼墨 + 刀光） ============ */
 .check-banner {
-  position: absolute; top: 5px; left: 50%; transform: translateX(-50%);
-  z-index: 6; pointer-events: none;
-  display: inline-flex; align-items: baseline; gap: 8px;
-  padding: 2px 18px 4px; border-radius: 999px;
-  background: linear-gradient(135deg, #c93a2c, #8f1b13);
-  border: 1px solid rgba(255, 232, 200, .55);
-  box-shadow: 0 8px 22px rgba(140, 24, 16, .42), 0 0 0 3px rgba(201, 58, 44, .16);
-  color: #fff6e6; white-space: nowrap;
+  position: absolute; inset: 12px; z-index: 6; pointer-events: none; overflow: hidden;
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  border-radius: 14px;
+  background: radial-gradient(ellipse 58% 44% at 50% 50%, rgba(22, 2, 1, .66) 0%, rgba(96, 10, 5, .4) 44%, rgba(40, 4, 2, 0) 74%);
 }
 .check-banner.hidden { display: none; }
+
+/* 泼墨底：大块墨迹 + 四周飞溅墨点 */
+.check-banner .check-ink {
+  position: absolute; left: 50%; top: 50%; width: 88%; height: 74%;
+  transform: translate(-50%, -50%) rotate(-7deg);
+  background:
+    radial-gradient(circle at 5% 24%, rgba(120, 14, 8, .85) 0 3.2%, transparent 7%),
+    radial-gradient(circle at 96% 16%, rgba(120, 14, 8, .8) 0 2.4%, transparent 6%),
+    radial-gradient(circle at 93% 86%, rgba(96, 10, 5, .78) 0 3.6%, transparent 8%),
+    radial-gradient(circle at 9% 82%, rgba(110, 12, 6, .85) 0 2.8%, transparent 6.5%),
+    radial-gradient(circle at 72% 2%, rgba(134, 16, 8, .7) 0 1.8%, transparent 4.5%),
+    radial-gradient(circle at 28% 96%, rgba(134, 16, 8, .72) 0 2%, transparent 5%),
+    radial-gradient(ellipse 46% 40% at 50% 50%, rgba(74, 6, 3, .94) 0%, rgba(112, 12, 6, .82) 48%, rgba(80, 8, 4, .34) 72%, rgba(60, 6, 3, 0) 84%);
+  border-radius: 44% 56% 52% 48% / 56% 42% 58% 44%;
+  filter: blur(.6px);
+}
+.check-banner .check-ink::before,
+.check-banner .check-ink::after {
+  content: ""; position: absolute; background: rgba(84, 8, 4, .72);
+}
+.check-banner .check-ink::before { width: 10%; height: 14%; left: -5%; top: 46%; transform: rotate(24deg); border-radius: 60% 40% 55% 45%; }
+.check-banner .check-ink::after { width: 8%; height: 10%; right: -3%; top: 34%; border-radius: 40% 60% 50% 50%; }
+
+/* 斜向刀光 */
+.check-banner .check-slash {
+  position: absolute; left: 50%; top: 50%; width: 126%; height: 16px; z-index: 1;
+  transform: translate(-50%, -50%) rotate(-19deg);
+  background: linear-gradient(90deg, transparent 0%, rgba(255, 236, 190, 0) 10%, rgba(255, 244, 214, .9) 40%, #fffdf4 50%, rgba(255, 186, 110, .85) 58%, rgba(255, 200, 120, 0) 88%, transparent 100%);
+  clip-path: polygon(0 46%, 100% 0, 100% 36%, 0 54%);
+  filter: drop-shadow(0 0 9px rgba(255, 120, 50, .95)) drop-shadow(0 0 22px rgba(255, 70, 30, .7));
+}
+.check-banner .check-slash::after {
+  content: ""; position: absolute; left: 6%; right: 6%; top: 44%; height: 3px;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, .92) 50%, transparent);
+  transform: rotate(1.2deg);
+}
+
+/* 两个大字：行楷毛笔，金红渐变 + 黑边 + 血光 */
 .check-banner .check-word {
-  font-family: var(--font-display); font-size: 26px; font-weight: 700;
-  letter-spacing: 5px; line-height: 1.15; text-shadow: 0 2px 8px rgba(80, 10, 6, .5);
+  position: relative; z-index: 2;
+  display: flex; align-items: center; justify-content: center; gap: .015em;
+  font-family: "STXingkai", "华文行楷", "FZXingKai-S04S", "STKaiti", "华文楷体", "KaiTi", "楷体", "Kaiti SC", "Noto Serif CJK SC", "Songti SC", serif;
+  font-weight: 900; line-height: .92; letter-spacing: 0;
+  font-size: var(--check-size, 150px);
+}
+.check-banner .cw {
+  display: inline-block;
+  background: linear-gradient(172deg, #fffbea 0%, #ffe29a 24%, #ffb347 42%, #ff5d2a 62%, #e01c10 80%, #8d0b05 100%);
+  -webkit-background-clip: text; background-clip: text;
+  -webkit-text-fill-color: transparent; color: transparent;
+  filter:
+    drop-shadow(2px 0 0 #3b0402) drop-shadow(-2px 0 0 #3b0402) drop-shadow(0 2px 0 #3b0402) drop-shadow(0 -2px 0 #3b0402)
+    drop-shadow(0 5px 0 #2a0302) drop-shadow(0 10px 16px rgba(0, 0, 0, .7))
+    drop-shadow(0 0 20px rgba(255, 70, 30, .85));
+  transform-origin: 50% 60%;
+  animation: cwPulse 1.1s ease-in-out .55s infinite alternate;
+}
+.check-banner .cw1 { transform: rotate(-8deg) skewX(-4deg) translateY(-5%); }
+.check-banner .cw2 { transform: rotate(-3deg) skewX(-4deg) translateY(7%) scale(1.05); margin-left: -.03em; }
+
+/* 小印章 */
+.check-banner .check-seal {
+  position: relative; z-index: 3; margin-top: 4px; padding: 2px 11px 3px 14px;
+  font-family: var(--font-mono); font-size: clamp(10px, 1.7vw, 14px); letter-spacing: .34em; font-weight: 700;
+  color: #ffe9c9; border: 1.5px solid rgba(255, 214, 150, .85); border-radius: 4px;
+  background: rgba(110, 10, 5, .62);
+  box-shadow: inset 0 0 8px rgba(255, 130, 70, .4), 0 0 16px rgba(255, 60, 26, .5);
+  transform: rotate(-5deg);
 }
 .check-banner .check-sub {
-  font-family: var(--font-sans); font-size: 11.5px; letter-spacing: 1px; opacity: .92;
+  position: relative; z-index: 3; margin-top: 8px; padding: 3px 14px 4px;
+  font-family: var(--font-sans); font-size: clamp(11px, 2.4vw, 15px); letter-spacing: 2px; font-weight: 600;
+  color: #fff1d8; background: rgba(30, 3, 2, .72); border: 1px solid rgba(255, 190, 130, .45);
+  border-radius: 999px; white-space: nowrap;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, .45);
 }
-.check-banner.pop { animation: checkPop .32s cubic-bezier(.2, 1.4, .4, 1), checkGlow 1.4s ease-in-out .32s infinite; }
-@keyframes checkPop { 0% { transform: translateX(-50%) scale(.6); opacity: 0; } 100% { transform: translateX(-50%) scale(1); opacity: 1; } }
-@keyframes checkGlow {
-  0%, 100% { box-shadow: 0 8px 22px rgba(140, 24, 16, .42), 0 0 0 3px rgba(201, 58, 44, .16); }
-  50% { box-shadow: 0 10px 30px rgba(200, 40, 28, .62), 0 0 0 6px rgba(201, 58, 44, .26); }
+
+/* 弹出：冲击放大 + 泼墨散开 + 刀光横扫 + 印章砸下 */
+.check-banner.pop .check-ink { animation: inkIn .5s cubic-bezier(.16, 1, .3, 1) both; }
+.check-banner.pop .check-word { animation: wordSlam .5s cubic-bezier(.16, 1.35, .3, 1) both; }
+.check-banner.pop .check-slash { animation: slashCut .42s ease-out .06s both; }
+.check-banner.pop .check-seal { animation: sealDrop .3s cubic-bezier(.2, 1.5, .4, 1) .2s both; }
+.check-banner.pop .check-sub { animation: subIn .3s ease-out .28s both; }
+
+@keyframes inkIn {
+  0% { transform: translate(-50%, -50%) rotate(-7deg) scale(.1); opacity: 0; }
+  100% { transform: translate(-50%, -50%) rotate(-7deg) scale(1); opacity: 1; }
+}
+@keyframes wordSlam {
+  0% { transform: scale(2.9); opacity: 0; filter: blur(10px); }
+  55% { transform: scale(.9); opacity: 1; filter: blur(0); }
+  75% { transform: scale(1.06); }
+  100% { transform: scale(1); opacity: 1; }
+}
+@keyframes slashCut {
+  0% { transform: translate(-50%, -50%) rotate(-19deg) translateX(-55%) scaleX(.15); opacity: 0; }
+  55% { transform: translate(-50%, -50%) rotate(-19deg) translateX(3%) scaleX(1.04); opacity: 1; }
+  100% { transform: translate(-50%, -50%) rotate(-19deg) translateX(0) scaleX(1); opacity: .9; }
+}
+@keyframes sealDrop {
+  0% { transform: translateY(-26px) rotate(-16deg) scale(1.9); opacity: 0; }
+  100% { transform: translateY(0) rotate(-5deg) scale(1); opacity: 1; }
+}
+@keyframes subIn {
+  0% { transform: translateY(8px); opacity: 0; }
+  100% { transform: translateY(0); opacity: 1; }
+}
+@keyframes cwPulse {
+  0% { scale: 1; }
+  100% { scale: 1.045; }
+}
+.board-wrap.check-shake { animation: boardShake .46s cubic-bezier(.36, .07, .19, .97) both; }
+@keyframes boardShake {
+  0%, 100% { transform: translate(0, 0); }
+  12% { transform: translate(-4px, 2px) rotate(-.25deg); }
+  26% { transform: translate(4px, -2px) rotate(.22deg); }
+  40% { transform: translate(-3px, -1px) rotate(-.15deg); }
+  55% { transform: translate(3px, 1px) rotate(.12deg); }
+  72% { transform: translate(-2px, 1px); }
+  86% { transform: translate(1px, -1px); }
+}
+
+/* ============ 吃子记录 ============ */
+.captures-card { padding-bottom: 13px; }
+.captures-title { display: flex; align-items: center; justify-content: space-between; }
+.cap-total { font-family: var(--font-mono); font-size: 10.5px; letter-spacing: 0; color: var(--muted); }
+.cap-row + .cap-row { margin-top: 9px; padding-top: 9px; border-top: 1px dashed var(--line); }
+.cap-head { display: flex; align-items: center; gap: 6px; font-family: var(--font-sans); font-size: 12px; font-weight: 600; color: var(--ink-2); margin-bottom: 6px; }
+.cap-dot { width: 7px; height: 7px; border-radius: 50%; flex: none; }
+.cap-dot.mine { background: var(--vermilion); box-shadow: 0 0 0 2px rgba(178, 58, 46, .16); }
+.cap-dot.opp { background: var(--jade); box-shadow: 0 0 0 2px rgba(31, 74, 67, .16); }
+.cap-latest { font-size: 10px; font-weight: 700; letter-spacing: .5px; color: #fff; background: linear-gradient(135deg, #e2492f, #b0231a); border-radius: 999px; padding: 1px 7px; white-space: nowrap; animation: capBadge 1.1s ease-in-out infinite; }
+.cap-latest.hidden { display: none; }
+.cap-num { margin-left: auto; font-family: var(--font-mono); font-size: 10.5px; font-weight: 400; color: var(--muted); }
+.cap-pieces { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; min-height: 30px; }
+.cap-empty { font-family: var(--font-sans); font-size: 12px; color: var(--muted); opacity: .75; padding: 4px 0; }
+.cap-mult { font-family: var(--font-mono); font-size: 12px; font-weight: 700; color: var(--ink-2); margin-left: -2px; }
+.cap-mult.latest { color: var(--vermilion); }
+.cap-mult em { font-style: normal; font-size: 9px; letter-spacing: 1px; background: var(--vermilion); color: #fff; border-radius: 999px; padding: 1px 5px; margin-left: 4px; vertical-align: 1px; }
+
+.cap-piece {
+  position: relative; display: inline-flex; align-items: center; justify-content: center; flex: none;
+  width: 28px; height: 28px; border-radius: 50%; box-sizing: border-box;
+  transition: transform .2s;
+}
+.cap-piece.xq { background: radial-gradient(circle at 35% 30%, #fffaf0, #e8d4a8 75%, #cdb386); border: 1.5px solid rgba(110, 70, 30, .35); font-family: "STKaiti", "KaiTi", "Kaiti SC", "Songti SC", serif; font-weight: 700; font-size: 17px; line-height: 1; }
+.cap-piece.xq-red { color: #a82a1f; }
+.cap-piece.xq-dark { color: #24211c; }
+.cap-piece.ch { font-family: "Segoe UI Symbol", "Arial Unicode MS", "Noto Sans Symbols 2", serif; font-weight: 400; font-size: 25px; line-height: 1; }
+.cap-piece.ch-light { color: #fdf8ec; text-shadow: 0 1px 0 #3a332b, 0 -1px 0 #3a332b, 1px 0 0 #3a332b, -1px 0 0 #3a332b, 0 2px 4px rgba(0, 0, 0, .45); }
+.cap-piece.ch-dark { color: #262019; text-shadow: 0 1px 0 rgba(255, 255, 255, .2), 0 2px 4px rgba(60, 40, 20, .25); }
+.cap-piece.dr { width: 24px; height: 24px; font-size: 13px; line-height: 1; }
+.cap-piece.dr-dark { background: radial-gradient(circle at 34% 30%, #6c625a, #2d2824 68%, #161310); border: 1px solid #0e0c0a; box-shadow: inset 0 1px 2px rgba(255, 255, 255, .25); }
+.cap-piece.dr-light { background: radial-gradient(circle at 34% 30%, #fffdf5, #e9dcc2 68%, #bfae8e); border: 1px solid #9b8a6b; box-shadow: inset 0 1px 2px rgba(255, 255, 255, .6); }
+.cap-piece.dr-dark.dr-king { color: #ffd57a; }
+.cap-piece.dr-light.dr-king { color: #b23a2e; }
+.cap-piece.dr.dr-king::after { content: ""; position: absolute; inset: 3px; border-radius: 50%; border: 1.5px solid currentColor; opacity: .75; }
+.cap-piece.go { width: 21px; height: 21px; }
+.cap-piece.go-black { background: radial-gradient(circle at 34% 30%, #6a6a6a, #1d1d1d 62%, #050505); box-shadow: inset 0 1px 2px rgba(255, 255, 255, .25), 0 1px 3px rgba(0, 0, 0, .45); }
+.cap-piece.go-white { background: radial-gradient(circle at 34% 30%, #ffffff, #f2ede0 62%, #c9c0ab); box-shadow: inset 0 1px 2px rgba(255, 255, 255, .7), 0 1px 3px rgba(60, 45, 25, .35); }
+
+/* 上一步被吃掉的子：放大 + 金圈 + 呼吸光 */
+.cap-piece.latest {
+  transform: scale(1.16); z-index: 1;
+  box-shadow: 0 0 0 2px #ffd27a, 0 0 0 4px rgba(255, 190, 80, .35), 0 0 14px rgba(255, 130, 40, .75);
+  animation: capPiecePop .55s cubic-bezier(.2, 1.6, .4, 1) both, capPieceGlow 1.3s ease-in-out .55s infinite;
+}
+@keyframes capPiecePop {
+  0% { transform: scale(2.1); opacity: .15; }
+  60% { transform: scale(1.08); opacity: 1; }
+  100% { transform: scale(1.16); }
+}
+@keyframes capPieceGlow {
+  0%, 100% { box-shadow: 0 0 0 2px #ffd27a, 0 0 0 4px rgba(255, 190, 80, .32), 0 0 12px rgba(255, 130, 40, .65); }
+  50% { box-shadow: 0 0 0 2px #ffe4a8, 0 0 0 5px rgba(255, 190, 80, .45), 0 0 20px rgba(255, 120, 30, .95); }
+}
+@keyframes capBadge {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-1px); }
 }
 
 /* ============ 长将警告弹窗 ============ */
@@ -894,9 +1058,10 @@ a { color: inherit; text-decoration: none; }
 .chat-input-row .mini-btn:disabled { opacity: .5; }
 
 @media (max-width: 760px) {
-  .check-banner { top: 4px; padding: 1px 14px 3px; gap: 6px; }
-  .check-banner .check-word { font-size: 22px; letter-spacing: 4px; }
-  .check-banner .check-sub { font-size: 10.5px; }
+  .check-banner { inset: 7px; border-radius: 10px; }
+  .check-banner .check-seal { margin-top: 2px; padding: 1px 8px 2px 10px; }
+  .check-banner .check-sub { margin-top: 6px; padding: 2px 11px 3px; }
+  .cap-pieces { min-height: 28px; gap: 5px; }
   .chat-list { max-height: 164px; }
   .chat-input-row .chat-input { font-size: 16px; }
   .chat-quick button { padding: 5px 11px; font-size: 12px; }

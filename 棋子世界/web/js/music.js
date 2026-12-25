@@ -172,11 +172,17 @@ function createLoop() {
   };
 }
 
-/** 在页面里挂一个右下角小窗：开关 + 音量。返回 { destroy } */
+/** 在页面里挂一个右下角小窗：开关 + 音量。默认开启、音量 20%，返回 { destroy } */
 export function mountMusic(root) {
   if (!root) return { destroy() {} };
-  let volume = 45;
-  try { volume = parseInt(localStorage.getItem('qz_music_vol') || '', 10); if (!(volume >= 0 && volume <= 100)) volume = 45; } catch (e) {}
+  // 默认音量 20%；默认开启，只有用户在小窗里明确关掉过才保持关闭
+  let volume = 20;
+  let wanted = true;
+  try {
+    const saved = parseInt(localStorage.getItem('qz_music_vol') || '', 10);
+    if (saved >= 0 && saved <= 100) volume = saved;
+    wanted = localStorage.getItem('qz_music_on') !== '0';
+  } catch (e) {}
   let playing = false;
   let loop = null;
 
@@ -209,8 +215,23 @@ export function mountMusic(root) {
   function render() {
     toggle.setAttribute('aria-pressed', playing ? 'true' : 'false');
     toggle.classList.toggle('on', playing);
-    stateEl.textContent = playing ? '播放中' : '已关闭';
+    stateEl.textContent = playing
+      ? '播放中 · ' + volume + '%'
+      : (wanted ? '点击页面后自动播放' : '已关闭');
     fab.classList.toggle('playing', playing);
+    fab.classList.toggle('auto', wanted && !playing);
+  }
+
+  function startMusic() {
+    if (!loop) loop = createLoop();
+    if (!loop) return false;
+    unlock();
+    loop.start((volume / 100) * 0.55);
+    playing = true;
+    wanted = true;
+    try { localStorage.setItem('qz_music_on', '1'); } catch (e) {}
+    render();
+    return true;
   }
 
   fab.addEventListener('click', () => {
@@ -221,21 +242,21 @@ export function mountMusic(root) {
   });
   toggle.addEventListener('click', () => {
     unlock();
-    if (!loop) loop = createLoop();
-    if (!loop) return;
     if (playing) {
-      loop.stop();
+      if (loop) loop.stop();
       playing = false;
+      wanted = false;
+      try { localStorage.setItem('qz_music_on', '0'); } catch (e) {}
+      render();
     } else {
-      loop.start((volume / 100) * 0.55);
-      playing = true;
+      startMusic();
     }
-    render();
   });
   volEl.addEventListener('input', () => {
     volume = parseInt(volEl.value, 10) || 0;
     try { localStorage.setItem('qz_music_vol', String(volume)); } catch (e) {}
     if (loop && playing) loop.setVolume(Math.max(0.0001, (volume / 100) * 0.55));
+    render();
   });
   // 点小窗以外的地方收起面板
   function onDocClick(e) {
@@ -246,6 +267,18 @@ export function mountMusic(root) {
   }
   document.addEventListener('click', onDocClick);
   render();
+
+  // 默认开启：浏览器允许时立即播放；否则在第一次点击 / 触摸 / 按键解锁音频后自动开始
+  (function tryAuto() {
+    if (!wanted) return;
+    const c = ensureCtx();
+    if (!c) return;
+    const go = () => { if (!playing && wanted) startMusic(); };
+    if (c.state === 'running') { go(); return; }
+    try {
+      c.resume().then(() => { if (c.state === 'running') go(); }).catch(() => {});
+    } catch (e) {}
+  })();
 
   return {
     destroy() {

@@ -423,4 +423,16 @@ public class Go extends Game {
         sb.append('}');
         return sb.toString();
     }
+
+    @Override public String[][] boardGrid(Object o) {
+        int[][] b = ((State) o).board;
+        String[][] out = new String[SIZE][SIZE];
+        for (int r = 0; r < SIZE; r++) {
+            for (int c = 0; c < SIZE; c++) {
+                if (b[r][c] == 1) out[r][c] = "b";
+                else if (b[r][c] == 2) out[r][c] = "w";
+            }
+        }
+        return out;
+    }
 }

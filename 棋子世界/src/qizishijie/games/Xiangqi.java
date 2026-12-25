@@ -10,9 +10,11 @@ import qizishijie.core.Game;
 import qizishijie.core.GameException;
 import qizishijie.core.Json;
 
-/** 中国象棋：10×9，红先；含马腿、象眼、炮架、将帅照面、将死、困毙、60 回合与三次重复和棋。 */
+/** 中国象棋：10×9，红先；含马腿、象眼、炮架、将帅照面、将死、困毙、长将判负、60 回合与普通三次重复和棋。 */
 public class Xiangqi extends Game {
     public static final int ROWS = 10, COLS = 9;
+    /** 长将警告次数：同一方连续以将军重复循环到第 3 次时警告，第 5 次判负。 */
+    public static final int LONG_CHECK_WARN = 3, LONG_CHECK_LOSE = 5;
     private static final int[] VAL = new int[128];
     private static final int MATE = 900000;
 
@@ -35,8 +37,8 @@ public class Xiangqi extends Game {
     }
 
     public static class State {
-        String[][] board = new String[ROWS][COLS];
-        char turn = 'r';
+        public String[][] board = new String[ROWS][COLS];
+        public char turn = 'r';
         char check = 0;
         int noCapture = 0, count = 0;
         XMove last = null;
@@ -44,6 +46,14 @@ public class Xiangqi extends Game {
         char winner = 0;
         String reason = null;
         HashMap<String, Integer> posCounts = new HashMap<String, Integer>();
+        // 长将判定：双方各自累计“连续长将循环”次数（0 表示当前没有长将）
+        int lcRed = 0, lcBlack = 0;
+        boolean longCheckWarn = false;   // 本步刚触发第 3 次警告
+        char longCheckWarnColor = 0;     // 被警告的长将方
+        // 最近每步之后的局面键 / 走子方 / 该步是否将军，用于判断重复循环里是否步步将军
+        ArrayList<String> logKeys = new ArrayList<String>();
+        ArrayList<Character> logMovers = new ArrayList<Character>();
+        ArrayList<Boolean> logChecks = new ArrayList<Boolean>();
     }
 
     @Override public String id() { return "xiangqi"; }
@@ -62,6 +72,9 @@ public class Xiangqi extends Game {
         s.board[7][1] = "rC"; s.board[7][7] = "rC";
         for (int c = 0; c < COLS; c += 2) { s.board[3][c] = "bP"; s.board[6][c] = "rP"; }
         s.posCounts.put(posKey(s), 1);
+        s.logKeys.add(posKey(s));
+        s.logMovers.add(Character.valueOf((char) 0));
+        s.logChecks.add(Boolean.FALSE);
         return s;
     }
 
@@ -72,8 +85,16 @@ public class Xiangqi extends Game {
         n.turn = s.turn; n.check = s.check; n.noCapture = s.noCapture; n.count = s.count;
         n.last = s.last; n.over = s.over; n.winner = s.winner; n.reason = s.reason;
         n.posCounts = new HashMap<String, Integer>(s.posCounts);
+        n.lcRed = s.lcRed; n.lcBlack = s.lcBlack;
+        n.longCheckWarn = s.longCheckWarn; n.longCheckWarnColor = s.longCheckWarnColor;
+        n.logKeys = new ArrayList<String>(s.logKeys);
+        n.logMovers = new ArrayList<Character>(s.logMovers);
+        n.logChecks = new ArrayList<Boolean>(s.logChecks);
         return n;
     }
+
+    private static int lcGet(State s, char color) { return color == 'r' ? s.lcRed : s.lcBlack; }
+    private static void lcSet(State s, char color, int v) { if (color == 'r') s.lcRed = v; else s.lcBlack = v; }
 
     @Override public String turn(Object o) { return String.valueOf(((State) o).turn); }
     @Override public boolean isOver(Object o) { return ((State) o).over; }
@@ -288,19 +309,71 @@ public class Xiangqi extends Game {
         n.count++;
         n.noCapture = cap != null ? 0 : n.noCapture + 1;
         n.turn = other(s.turn);
+        char mover = s.turn;
         char opp = n.turn;
         n.check = inCheck(n.board, opp) ? opp : 0;
+        boolean movedCheck = n.check == opp; // 这一步是否将军
+        n.longCheckWarn = false;
+        n.longCheckWarnColor = 0;
+        String key = posKey(n);
+        n.logKeys.add(key);
+        n.logMovers.add(Character.valueOf(mover));
+        n.logChecks.add(Boolean.valueOf(movedCheck));
         List<XMove> oppMoves = genLegal(n.board, opp);
         if (oppMoves.isEmpty()) {
-            n.over = true; n.winner = s.turn; n.reason = n.check != 0 ? "将死" : "困毙";
+            n.over = true; n.winner = mover; n.reason = movedCheck ? "将死" : "困毙";
         } else {
-            String key = posKey(n);
             int cnt = (n.posCounts.containsKey(key) ? n.posCounts.get(key) : 0) + 1;
             n.posCounts.put(key, cnt);
-            if (cnt >= 3) { n.over = true; n.winner = 0; n.reason = "三次重复局面，和棋"; }
-            else if (n.noCapture >= 120) { n.over = true; n.winner = 0; n.reason = "60 回合无吃子，和棋"; }
+            // 长将：同一“被将军”局面再次出现，且两次出现之间走子方每一步都在将军
+            boolean longCheckStep = false;
+            if (movedCheck && cnt >= 2) {
+                int lastIdx = n.logKeys.size() - 1;
+                int prev = -1;
+                for (int i = lastIdx - 1; i >= 0; i--) {
+                    if (key.equals(n.logKeys.get(i))) { prev = i; break; }
+                }
+                if (prev >= 0) {
+                    boolean allCheck = true;
+                    for (int i = prev + 1; i <= lastIdx; i++) {
+                        if (n.logMovers.get(i) == mover && !n.logChecks.get(i)) { allCheck = false; break; }
+                    }
+                    longCheckStep = allCheck;
+                }
+            }
+            if (longCheckStep) {
+                int cur = lcGet(s, mover);
+                int next = cur == 0 ? 2 : cur + 1;
+                lcSet(n, mover, next);
+                if (next >= LONG_CHECK_LOSE) {
+                    n.over = true; n.winner = opp; n.reason = "长将判负（长将 " + next + " 次）";
+                } else if (next == LONG_CHECK_WARN) {
+                    n.longCheckWarn = true;
+                    n.longCheckWarnColor = mover;
+                }
+            } else {
+                // 没有形成长将：本步走子方的长将计数清零
+                lcSet(n, mover, 0);
+                // 对方仍在长将循环中（例如自己只是在应将）时先不判和，等长将方变着或判负
+                boolean stillLongChecking = n.lcRed > 0 || n.lcBlack > 0;
+                if (!stillLongChecking && cnt >= 3) { n.over = true; n.winner = 0; n.reason = "三次重复局面，和棋"; }
+            }
+            if (!n.over && n.noCapture >= 120) { n.over = true; n.winner = 0; n.reason = "60 回合无吃子，和棋"; }
         }
         return n;
+    }
+
+    @Override public List<Map<String, Object>> stepAlerts(Object o) {
+        State s = (State) o;
+        List<Map<String, Object>> out = new ArrayList<Map<String, Object>>();
+        if (s.longCheckWarn && s.longCheckWarnColor != 0) {
+            Map<String, Object> a = new LinkedHashMap<String, Object>();
+            a.put("color", String.valueOf(s.longCheckWarnColor));
+            a.put("title", "长将警告");
+            a.put("text", "你已连续长将 3 次，再长将 2 次将直接判负，请及时变着。");
+            out.add(a);
+        }
+        return out;
     }
 
     // ---------- AI ----------
@@ -478,6 +551,15 @@ public class Xiangqi extends Game {
         sb.append(",\"over\":").append(s.over);
         sb.append(",\"winner\":").append(s.winner == 0 ? "null" : "\"" + s.winner + "\"");
         sb.append(",\"reason\":").append(s.reason == null ? "null" : "\"" + s.reason + "\"");
+        if (s.lcRed > 0 || s.lcBlack > 0) {
+            char lcColor = s.lcRed >= s.lcBlack ? 'r' : 'b';
+            int lcCount = s.lcRed >= s.lcBlack ? s.lcRed : s.lcBlack;
+            sb.append(",\"longCheck\":{\"color\":\"").append(lcColor).append("\",\"count\":").append(lcCount);
+            sb.append(",\"warnAt\":").append(LONG_CHECK_WARN).append(",\"limit\":").append(LONG_CHECK_LOSE);
+            sb.append(",\"warn\":").append(s.longCheckWarn && s.longCheckWarnColor == lcColor).append('}');
+        } else {
+            sb.append(",\"longCheck\":null");
+        }
         sb.append('}');
         return sb.toString();
     }

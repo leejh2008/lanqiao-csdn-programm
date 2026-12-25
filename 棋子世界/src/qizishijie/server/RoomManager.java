@@ -377,6 +377,10 @@ public class RoomManager {
                 resRestart(r, seat, action);
             } else if ("restart".equals(type)) {
                 resetGame(r);
+            } else if ("urge".equals(type)) {
+                doUrge(r, seat);
+            } else if ("chat".equals(type)) {
+                doChat(r, seat, action);
             } else {
                 throw new GameException("未知操作");
             }
@@ -409,6 +413,13 @@ public class RoomManager {
         r.hint = null;
         r.pendingType = null;
         r.pendingBy = null;
+        // 规则提醒（如象棋长将警告）：发给对应座位，前端弹窗
+        for (Map<String, Object> a : r.game.stepAlerts(next)) {
+            String color = Json.str(a.get("color"), "");
+            Room.Seat target = r.seatByColor(color);
+            String role = "local".equals(r.mode) ? "host" : (target == null ? "all" : target.role);
+            setNotice(r, role, Json.str(a.get("text"), "请注意规则"), true, "warn");
+        }
         if (r.game.isOver(next)) {
             r.status = "over";
             cancelTimer(r);
@@ -457,6 +468,42 @@ public class RoomManager {
             if (Game.isColor(c)) loser = c;
         }
         finish(r, r.game.other(loser), "认输");
+    }
+
+    // ---------- 催一催 / 对局聊天 ----------
+    private void doUrge(Room r, Room.Seat seat) throws GameException {
+        if (!"online".equals(r.mode)) throw new GameException("只有联网对局可以催对方");
+        if (!"playing".equals(r.status)) throw new GameException("对局进行中才能催对方");
+        Room.Seat opp = r.opponent(seat);
+        if (opp == null) throw new GameException("对方还没加入房间");
+        if (!r.game.turn(r.state).equals(opp.color)) throw new GameException("现在轮到你了，快落子吧");
+        long now = System.currentTimeMillis();
+        long left = 15000 - (now - r.lastUrgeAt);
+        if (left > 0) throw new GameException("刚催过啦，" + ((left + 999) / 1000) + " 秒后再试");
+        r.lastUrgeAt = now;
+        setNotice(r, opp.role, seat.name + " 催你快落子啦～", false, "urge");
+        broadcast(r);
+    }
+
+    private void doChat(Room r, Room.Seat seat, Map<String, Object> action) throws GameException {
+        if ("local".equals(r.mode)) throw new GameException("同屏双人模式不需要聊天");
+        String text = Json.str(action.get("text"), "");
+        text = text.replace('\n', ' ').replace('\r', ' ').replace('\t', ' ').trim();
+        if (text.isEmpty()) throw new GameException("消息不能为空");
+        if (text.length() > 60) text = text.substring(0, 60);
+        long now = System.currentTimeMillis();
+        if (now - r.lastChatAt < 600) throw new GameException("发得太快了，慢一点");
+        r.lastChatAt = now;
+        Map<String, Object> msg = new LinkedHashMap<String, Object>();
+        msg.put("id", ++r.chatSeq);
+        msg.put("role", seat.role);
+        msg.put("name", seat.name);
+        msg.put("color", seat.color);
+        msg.put("text", text);
+        msg.put("t", now);
+        r.chat.add(msg);
+        while (r.chat.size() > 40) r.chat.remove(0);
+        broadcast(r);
     }
 
     // ---------- 提示 ----------
@@ -654,10 +701,16 @@ public class RoomManager {
     }
 
     private void setNotice(Room r, String to, String text) {
+        setNotice(r, to, text, false, "info");
+    }
+
+    private void setNotice(Room r, String to, String text, boolean warn, String kind) {
         Map<String, Object> n = new LinkedHashMap<String, Object>();
         n.put("id", ++r.noticeSeq);
         n.put("to", to);
         n.put("text", text);
+        n.put("warn", warn);
+        n.put("kind", kind);
         r.notice = n;
     }
 

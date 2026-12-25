@@ -40,6 +40,14 @@ public abstract class Game {
     /** 强制结束（认输/超时/和棋）：返回带结束标记的新状态。 */
     public abstract Object forceEnd(Object s, String winner, String reason);
 
+    /**
+     * 落子后需要立刻提醒的消息（例如象棋长将警告）。
+     * 每项含 color（被提醒方颜色）、title、text；没有则返回空列表。
+     */
+    public List<Map<String, Object>> stepAlerts(Object s) {
+        return new java.util.ArrayList<Map<String, Object>>();
+    }
+
     /** 状态序列化为 JSON 字符串。 */
     public abstract String stateJson(Object s);
 

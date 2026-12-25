@@ -148,6 +148,10 @@ function startRoom(root, code, session, navigate) {
         </div>
         <div class="board-wrap ${gameId === 'xiangqi' ? 'xiangqi' : ''}" id="board-wrap">
           <canvas class="board-canvas" id="board"></canvas>
+          <div class="check-banner hidden" id="check-banner" role="alert" aria-live="assertive">
+            <span class="check-word">将军</span>
+            <span class="check-sub" id="check-sub"></span>
+          </div>
           <div class="board-overlay hidden" id="board-overlay"></div>
         </div>
       </div>
@@ -166,6 +170,22 @@ function startRoom(root, code, session, navigate) {
           <div class="actions-grid" id="actions"></div>
           <div class="rules-note">${escapeHtml(g.rules)}</div>
         </div>
+        ${(session.mode || 'online') === 'online' ? `
+        <div class="panel-card chat-card" id="chat-card">
+          <div class="panel-title chat-title"><span>对局聊天</span><span class="chat-unread hidden" id="chat-unread"></span></div>
+          <div class="chat-list" id="chat-list"><div class="chat-empty">还没有消息，打个招呼吧</div></div>
+          <div class="chat-quick" id="chat-quick">
+            <button type="button" data-q="你好，开始吧！">你好</button>
+            <button type="button" data-q="好棋！">好棋</button>
+            <button type="button" data-q="该你啦～">该你啦</button>
+            <button type="button" data-q="谢谢指教">谢谢指教</button>
+            <button type="button" data-q="再来一局？">再来一局</button>
+          </div>
+          <div class="chat-input-row">
+            <input class="text-input chat-input" id="chat-input" maxlength="60" placeholder="说点什么…" autocomplete="off" enterkeyhint="send">
+            <button class="mini-btn solid" id="chat-send" type="button">发送</button>
+          </div>
+        </div>` : ''}
         <div class="panel-card history-card">
           <div class="panel-title">棋谱</div>
           <ol class="history-list" id="history"></ol>
@@ -203,6 +223,70 @@ function startRoom(root, code, session, navigate) {
   $('board-plus').addEventListener('click', () => applyBoardSize(boardSize + 40, true));
   $('board-reset').addEventListener('click', () => applyBoardSize(DEFAULT_BOARD, true));
   applyBoardSize(boardSize, false);
+
+  // ---------- 对局聊天（仅联网对局） ----------
+  let chatUi = null;
+  if ((session.mode || 'online') === 'online') {
+    const listEl = $('chat-list');
+    const inputEl = $('chat-input');
+    const sendEl = $('chat-send');
+    const unreadEl = $('chat-unread');
+    let lastChatId = 0, chatReady = false, unread = 0, sending = false;
+    const clearUnread = () => {
+      if (!unread) return;
+      unread = 0;
+      unreadEl.classList.add('hidden');
+      unreadEl.textContent = '';
+    };
+    async function sendChat(text) {
+      text = String(text || '').replace(/\s+/g, ' ').trim();
+      if (!text || sending) return;
+      sending = true;
+      sendEl.disabled = true;
+      const res = await api('/api/rooms/' + encodeURIComponent(code) + '/action', { token: session.token, action: { type: 'chat', text } });
+      sending = false;
+      sendEl.disabled = false;
+      if (res && res.ok) {
+        inputEl.value = '';
+        clearUnread();
+      } else {
+        toast((res && res.error) || '消息没发出去，再试一次', 'err');
+      }
+    }
+    inputEl.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); sendChat(inputEl.value); }
+    });
+    inputEl.addEventListener('focus', clearUnread);
+    sendEl.addEventListener('click', () => sendChat(inputEl.value));
+    $('chat-quick').querySelectorAll('button').forEach((b) => {
+      b.addEventListener('click', () => sendChat(b.getAttribute('data-q')));
+    });
+    chatUi = {
+      render() {
+        if (!snap) return;
+        const msgs = snap.chat || [];
+        const lastId = msgs.length ? msgs[msgs.length - 1].id : 0;
+        if (chatReady && lastId === lastChatId) return;
+        if (chatReady && lastId > lastChatId) {
+          const fresh = msgs.filter((m) => m.id > lastChatId && m.role !== session.role);
+          if (fresh.length && document.activeElement !== inputEl) {
+            unread += fresh.length;
+            unreadEl.textContent = unread + ' 条新消息';
+            unreadEl.classList.remove('hidden');
+          }
+        }
+        chatReady = true;
+        if (lastId > lastChatId) lastChatId = lastId;
+        listEl.innerHTML = msgs.length
+          ? msgs.map((m) => {
+              const mine = m.role === session.role;
+              return `<div class="chat-msg${mine ? ' mine' : ''}"><span class="chat-who">${escapeHtml(mine ? '我' : (m.name || '对方'))}</span><span class="chat-bubble">${escapeHtml(m.text)}</span></div>`;
+            }).join('')
+          : '<div class="chat-empty">还没有消息，打个招呼吧</div>';
+        listEl.scrollTop = listEl.scrollHeight;
+      },
+    };
+  }
 
   // 翻转棋盘：手动切换；进入联网 / 人机对局时若执后手，默认把己方棋摆在下方
   const flipBtn = $('board-flip');
@@ -279,7 +363,9 @@ function startRoom(root, code, session, navigate) {
     if (data.notice && data.notice.id > lastNoticeId) {
       lastNoticeId = data.notice.id;
       if (data.notice.to === 'all' || data.notice.to === session.role) {
-        toast(data.notice.text);
+        if (data.notice.warn) showLongCheckWarn(data.notice.text);
+        else if (data.notice.kind === 'urge') { playBell(); toast(data.notice.text); }
+        else toast(data.notice.text);
       }
     }
     // 提示
@@ -345,9 +431,42 @@ function startRoom(root, code, session, navigate) {
     renderStatus();
     renderActions();
     renderHistory();
+    if (chatUi) chatUi.render();
+    renderCheckBanner();
     renderOverlay();
     draw();
     updateClocks();
+  }
+
+  // ---------- 棋盘上的「将军」大字提示 ----------
+  let lastCheckKey = '';
+  function renderCheckBanner() {
+    const el = $('check-banner');
+    if (!el) return;
+    const st = snap.state;
+    const on = snap.status === 'playing' && !!st.check;
+    el.classList.toggle('hidden', !on);
+    if (!on) { lastCheckKey = ''; return; }
+    const key = st.check + ':' + st.turn + ':' + st.count;
+    if (key === lastCheckKey) return;
+    lastCheckKey = key;
+    $('check-sub').textContent = colorLabel(st.check) + '被将，请应将';
+    el.classList.remove('pop');
+    void el.offsetWidth;
+    el.classList.add('pop');
+  }
+
+  function showLongCheckWarn(text) {
+    playBell();
+    const m = openModal(`
+      <div class="modal-card narrow warn-card">
+        <div class="modal-eyebrow">裁判警告</div>
+        <h3 class="modal-title">长将警告</h3>
+        <p class="modal-desc">${escapeHtml(text)}</p>
+        <div class="modal-actions"><button class="btn btn-primary" data-act="ok">我知道了，变着</button></div>
+      </div>`);
+    const btn = m.querySelector('[data-act="ok"]');
+    if (btn) btn.addEventListener('click', closeModal);
   }
 
   function playerCardHtml(seat, role) {
@@ -432,32 +551,46 @@ function startRoom(root, code, session, navigate) {
     } else {
       const turn = st.turn;
       const checkTxt = st.check ? colorLabel(st.check) + '被将军！' : '';
+      const lc = st.longCheck;
+      let lcTxt = '';
+      if (lc && lc.count > 0) {
+        lcTxt = colorLabel(lc.color) + '长将 ' + lc.count + ' 次';
+        if (lc.count >= (lc.warnAt || 3)) lcTxt += '（再长将 ' + ((lc.limit || 5) - lc.count) + ' 次判负）';
+      }
+      const notes = [checkTxt, lcTxt].filter(Boolean).join(' · ');
       if (snap.mode === 'online') {
         const mine = turn === myColor();
         badge.textContent = colorShort(turn);
         main.textContent = mine ? '轮到你落子' : '等待对方落子…';
-        sub.textContent = (checkTxt ? checkTxt + ' ' : '') + colorLabel(turn) + '行棋';
+        sub.textContent = (notes ? notes + ' · ' : '') + colorLabel(turn) + '行棋';
         if (checkTxt) main.classList.add('check');
       } else if (snap.mode === 'local') {
         badge.textContent = colorShort(turn);
         main.textContent = '轮到' + colorLabel(turn) + '落子';
-        sub.textContent = checkTxt || '同屏双人 · 轮流落子';
+        sub.textContent = notes || '同屏双人 · 轮流落子';
         if (checkTxt) main.classList.add('check');
       } else {
         badge.textContent = colorShort(turn);
         const mine = turn === myColor();
         main.textContent = mine ? '轮到你落子' : '等待 AI 落子…';
-        sub.textContent = checkTxt || (mine ? '可点击「提示」获取建议着法' : '');
+        sub.textContent = notes || (mine ? '可点击「提示」获取建议着法' : '');
         if (checkTxt) main.classList.add('check');
       }
     }
   }
 
+  // ---------- 催一催：15 秒冷却，由服务端限频兜底 ----------
+  let urgeCoolUntil = 0;
+  let urgeTimer = null;
+  function scheduleUrgeRefresh(ms) {
+    if (urgeTimer) clearTimeout(urgeTimer);
+    urgeTimer = setTimeout(() => { if (!disposed) renderActions(); }, ms + 60);
+  }
+
   function renderActions() {
     const el = $('actions');
     const st = snap.state;
-    const playing = snap.status === 'playing';
-    const over = snap.status === 'over';
+    const playing = snap.status === 'playing';    const over = snap.status === 'over';
     const waiting = snap.status === 'waiting';
     const pending = !!snap.pending;
     const pendingByMe = snap.pending && snap.pending.by === session.role;
@@ -475,6 +608,11 @@ function startRoom(root, code, session, navigate) {
     btns.push(`<button class="act-btn primary" data-act="hint" ${!myTurn || pending ? 'disabled' : ''}>✦ 提示</button>`);
     btns.push(`<button class="act-btn" data-act="undo" ${!(playing && snap.labels.length > 0 && !pending && !aiThinking && !(snap.mode === 'ai' && !myTurn)) ? 'disabled' : ''}>↶ 悔棋</button>`);
     btns.push(`<button class="act-btn" data-act="draw" ${!(playing && !pending && !aiThinking) ? 'disabled' : ''}>⚖ 求和</button>`);
+    if (online && playing) {
+      const oppTurn = snap.state.turn !== myColor();
+      const cooling = Date.now() < urgeCoolUntil;
+      btns.push(`<button class="act-btn" data-act="urge" ${(!oppTurn || pendingByMe || cooling) ? 'disabled' : ''}>${cooling ? '✓ 已催' : '⏰ 催一催'}</button>`);
+    }
     btns.push(`<button class="act-btn warn" data-act="resign" ${!(playing && !aiThinking) ? 'disabled' : ''}>⚑ 认输</button>`);
     if (gameId === 'go') {
       btns.push(`<button class="act-btn wide" data-act="pass" ${!myTurn || pending ? 'disabled' : ''}>停一手（Pass）</button>`);
@@ -879,6 +1017,15 @@ function startRoom(root, code, session, navigate) {
       } else {
         doAction({ type: 'restart' });
       }
+    } else if (act === 'urge') {
+      doAction({ type: 'urge' }).then((r) => {
+        if (r && r.ok) {
+          urgeCoolUntil = Date.now() + 15000;
+          toast('已提醒对方快点落子');
+          renderActions();
+          scheduleUrgeRefresh(15000);
+        }
+      });
     }
   }
 
@@ -951,6 +1098,7 @@ function startRoom(root, code, session, navigate) {
   function cleanup() {
     disposed = true;
     clearInterval(clockTimer);
+    if (urgeTimer) clearTimeout(urgeTimer);
     if (sse) sse.close();
     ro.disconnect();
     window.removeEventListener('resize', scheduleDraw);

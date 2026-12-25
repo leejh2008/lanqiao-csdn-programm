@@ -48,6 +48,12 @@ public class Room {
     public Map<String, Object> notice = null;
     public long noticeSeq = 0;
 
+    // 对局内聊天（最近 40 条）与互动限频
+    public final List<Map<String, Object>> chat = new ArrayList<Map<String, Object>>();
+    public int chatSeq = 0;
+    public long lastChatAt = 0;
+    public long lastUrgeAt = 0;
+
     public int seq = 0;
     public long version = 0;
     public String aiColor = null;
@@ -133,6 +139,7 @@ public class Room {
             snap.put("ai", null);
         }
         snap.put("notice", notice);
+        snap.put("chat", new ArrayList<Map<String, Object>>(chat));
         snap.put("serverNow", now);
         return Json.stringify(snap);
     }

@@ -16,6 +16,7 @@ public class TestGames {
     public static void main(String[] args) throws Exception {
         testGomoku();
         testXiangqi();
+        testXiangqiLongCheck();
         testChess();
         testGo();
         testDraughts();
@@ -79,6 +80,49 @@ public class TestGames {
             cur = g.applyMove(cur, ms.get(i % ms.size()));
         }
         check("xiangqi 连续走子不崩", true);
+    }
+
+    /** 象棋长将：同一方连续长将循环第 3 次警告、第 5 次判负；普通三次重复仍判和。 */
+    static void testXiangqiLongCheck() throws Exception {
+        Game g = Games.byId("xiangqi");
+        qizishijie.games.Xiangqi.State st = (qizishijie.games.Xiangqi.State) g.createState();
+        for (int r = 0; r < 10; r++) for (int c = 0; c < 9; c++) st.board[r][c] = null;
+        st.board[0][4] = "bK"; st.board[0][0] = "rR"; st.board[9][4] = "rK"; st.board[5][4] = "rP";
+        st.turn = 'b';
+        Object cur = st;
+        int warns = 0, moves = 0;
+        boolean warnedAt3 = false;
+        for (int i = 0; i < 30 && !g.isOver(cur); i++) {
+            // 黑将 (0,4)<->(1,4)，红车 (0,0)<->(1,0) 每步横将
+            cur = g.applyMove(cur, mv("from", new int[]{i % 2, 4}, "to", new int[]{(i + 1) % 2, 4}));
+            moves++;
+            if (g.isOver(cur)) break;
+            cur = g.applyMove(cur, mv("from", new int[]{i % 2, 0}, "to", new int[]{(i + 1) % 2, 0}));
+            moves++;
+            List<Map<String, Object>> alerts = g.stepAlerts(cur);
+            if (!alerts.isEmpty()) {
+                warns++;
+                String js = g.stateJson(cur);
+                if (js.contains("\"count\":3") && js.contains("\"warn\":true") && "r".equals(alerts.get(0).get("color"))) warnedAt3 = true;
+            }
+        }
+        check("xiangqi 长将 3 次触发警告（" + moves + " 步）", warns == 1 && warnedAt3);
+        check("xiangqi 长将 5 次判负（" + g.reason(cur) + "）",
+                g.isOver(cur) && "b".equals(g.winner(cur)) && g.reason(cur) != null && g.reason(cur).contains("长将"));
+
+        // 非长将的来回重复：三次重复判和
+        qizishijie.games.Xiangqi.State t = (qizishijie.games.Xiangqi.State) g.createState();
+        for (int r = 0; r < 10; r++) for (int c = 0; c < 9; c++) t.board[r][c] = null;
+        t.board[0][4] = "bK"; t.board[9][4] = "rK"; t.board[5][4] = "rP";
+        t.board[5][0] = "rR"; t.board[4][0] = "bR";
+        t.turn = 'r';
+        Object c2 = t;
+        for (int i = 0; i < 30 && !g.isOver(c2); i++) {
+            int a = (i / 2) % 2, b = (a + 1) % 2;
+            if ("r".equals(g.turn(c2))) c2 = g.applyMove(c2, mv("from", new int[]{5, a}, "to", new int[]{5, b}));
+            else c2 = g.applyMove(c2, mv("from", new int[]{4, a}, "to", new int[]{4, b}));
+        }
+        check("xiangqi 普通三次重复判和", g.isOver(c2) && g.winner(c2) == null && g.reason(c2) != null && g.reason(c2).contains("三次重复"));
     }
 
     static int perft(Game g, Object s, int depth) throws Exception {

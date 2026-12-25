@@ -10,7 +10,7 @@ import qizishijie.core.Game;
 import qizishijie.core.GameException;
 import qizishijie.core.Json;
 
-/** 围棋：19 路，中国规则数子，贴目 7.5；含提子、禁入点（自杀）、打劫、停一手终局。 */
+/** 围棋：19 路，中国规则数子，贴目 7.5；含提子、禁入点（自杀）、打劫、三次重复判和、停一手终局。 */
 public class Go extends Game {
     public static final int SIZE = 19;
     public static final double KOMI = 7.5;
@@ -31,6 +31,7 @@ public class Go extends Game {
         public String reason = null;
         public double scoreB = 0, scoreW = 0;
         public boolean scored = false;
+        public java.util.HashMap<String, Integer> posCounts = new java.util.HashMap<String, Integer>();
     }
 
     @Override public String id() { return "go"; }
@@ -38,7 +39,11 @@ public class Go extends Game {
     @Override public String firstColor() { return "b"; }
     @Override public String secondColor() { return "w"; }
 
-    @Override public Object createState() { return new State(); }
+    @Override public Object createState() {
+        State s = new State();
+        s.posCounts.put(posKey(s), 1);
+        return s;
+    }
 
     @Override public Object copyState(Object o) {
         State s = (State) o;
@@ -48,7 +53,14 @@ public class Go extends Game {
         n.passes = s.passes; n.moveCount = s.moveCount; n.lastX = s.lastX; n.lastY = s.lastY;
         n.lastColor = s.lastColor; n.lastPass = s.lastPass; n.over = s.over; n.winner = s.winner;
         n.reason = s.reason; n.scoreB = s.scoreB; n.scoreW = s.scoreW; n.scored = s.scored;
+        n.posCounts = new java.util.HashMap<String, Integer>(s.posCounts);
         return n;
+    }
+
+    private static String posKey(State s) {
+        StringBuilder sb = new StringBuilder(SIZE * SIZE + 1);
+        for (int y = 0; y < SIZE; y++) for (int x = 0; x < SIZE; x++) sb.append((char) ('0' + s.board[y][x]));
+        return sb.append(s.turn).toString();
     }
 
     @Override public String turn(Object o) { return String.valueOf(((State) o).turn); }
@@ -189,25 +201,34 @@ public class Go extends Game {
                 n.over = true;
                 n.winner = n.scoreW > n.scoreB ? 'w' : 'b';
                 n.reason = "双方停一手，数子结束";
-            } else {
-                n.turn = n.turn == 'b' ? 'w' : 'b';
+                return n;
             }
-            return n;
+            n.turn = n.turn == 'b' ? 'w' : 'b';
+        } else {
+            int x = num(mv, "x"), y = num(mv, "y");
+            if (!in(x, y)) throw new GameException("落点无效");
+            if (n.board[y][x] != 0) throw new GameException("这里已经有棋子了");
+            if (x == n.koX && y == n.koY) throw new GameException("打劫：这一手暂时不能在这里落子");
+            Sim sim = simulate(n.board, x, y, s.turn);
+            if (!sim.ok) throw new GameException("禁入点：这里落子后无气");
+            n.board = sim.board;
+            n.passes = 0;
+            n.lastPass = false;
+            n.lastX = x; n.lastY = y; n.lastColor = s.turn;
+            n.moveCount++;
+            if (s.turn == 'b') n.capB += sim.captured; else n.capW += sim.captured;
+            n.koX = sim.koX; n.koY = sim.koY;
+            n.turn = s.turn == 'b' ? 'w' : 'b';
         }
-        int x = num(mv, "x"), y = num(mv, "y");
-        if (!in(x, y)) throw new GameException("落点无效");
-        if (n.board[y][x] != 0) throw new GameException("这里已经有棋子了");
-        if (x == n.koX && y == n.koY) throw new GameException("打劫：这一手暂时不能在这里落子");
-        Sim sim = simulate(n.board, x, y, s.turn);
-        if (!sim.ok) throw new GameException("禁入点：这里落子后无气");
-        n.board = sim.board;
-        n.passes = 0;
-        n.lastPass = false;
-        n.lastX = x; n.lastY = y; n.lastColor = s.turn;
-        n.moveCount++;
-        if (s.turn == 'b') n.capB += sim.captured; else n.capW += sim.captured;
-        n.koX = sim.koX; n.koY = sim.koY;
-        n.turn = s.turn == 'b' ? 'w' : 'b';
+        // 全局同形再现到第 3 次（如三劫循环）判和，避免无限循环
+        String key = posKey(n);
+        int cnt = (n.posCounts.containsKey(key) ? n.posCounts.get(key) : 0) + 1;
+        n.posCounts.put(key, cnt);
+        if (cnt >= 3) {
+            n.over = true;
+            n.winner = 0;
+            n.reason = "三次重复局面，和棋";
+        }
         return n;
     }
 

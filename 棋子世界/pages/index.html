@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0c1f1c">
-<title>棋子世界 · 九种棋在线对弈</title>
+<title>棋子世界 · 十五种棋在线对弈</title>
 <meta name="description" content="棋子世界：五子棋、中国象棋、国际象棋、围棋、国际跳棋、黑白棋、四子棋、斗兽棋、中国跳棋在线对弈。支持好友联机、人机对战、智能提示、分棋种计时与手机适配。">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23b23a2e'/%3E%3Ctext x='32' y='44' font-size='36' text-anchor='middle' fill='%23fff' font-family='KaiTi,serif'%3E棋%3C/text%3E%3C/svg%3E">
 <style>
@@ -161,7 +161,7 @@ h1, h2, h3, p { margin: 0; }
 }
 .sec-head > p { max-width: 30em; font-size: 14.5px; line-height: 1.85; color: var(--muted); text-align: right; }
 
-/* ---------- 九种棋 ---------- */
+/* ---------- 十五种棋 ---------- */
 .games { padding-top: 78px; }
 .game-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; }
 .game-card {
@@ -328,10 +328,10 @@ h1, h2, h3, p { margin: 0; }
   <div class="nav-inner">
     <a class="brand" href="#top" aria-label="棋子世界">
       <span class="brand-mark">棋</span>
-      <span class="brand-text"><b>棋子世界</b><i>NINE REALMS OF CHESS</i></span>
+      <span class="brand-text"><b>棋子世界</b><i>FIFTEEN REALMS OF CHESS</i></span>
     </a>
     <nav class="nav-links" aria-label="页面导航">
-      <a href="#games">九种棋</a>
+      <a href="#games">十五种棋</a>
       <a href="#shots">对局画面</a>
       <a href="#features">特色</a>
       <a href="#start">如何开始</a>
@@ -344,15 +344,15 @@ h1, h2, h3, p { margin: 0; }
 <section class="hero" id="top">
   <div class="hero-inner">
     <div class="hero-copy">
-      <div class="eyebrow">五子棋 · 中国象棋 · 国际象棋 · 围棋 · 国际跳棋 · 黑白棋 · 四子棋 · 斗兽棋 · 中国跳棋</div>
+      <div class="eyebrow">五子棋 · 象棋 · 国际象棋 · 围棋 · 跳棋 · 黑白棋 · 四子棋 · 斗兽棋 · 军棋 · 飞行棋 · 九子棋 · 播棋 · 点格棋 · 井字棋</div>
       <h1>棋子世界</h1>
-      <p class="lead">一方棋盘，九种棋。与好友实时在线对弈，或与 AI 切磋；每一步都有计时，需要时还能请求提示，让对局更从容。</p>
+      <p class="lead">一方棋盘，十五种棋。与好友实时在线对弈，或与 AI 切磋；每一步都有计时，需要时还能请求提示，让对局更从容。</p>
       <div class="hero-actions">
         <a class="btn btn-gold" href="https://qizishijie.onrender.com/" target="_blank" rel="noopener">立即对弈</a>
         <a class="btn btn-ghost" href="#games">看看有哪些棋</a>
       </div>
       <ul class="hero-stats">
-        <li><b>9</b><span>棋种</span></li>
+        <li><b>15</b><span>棋种</span></li>
         <li><b>3</b><span>档 AI</span></li>
         <li><b>3</b><span>种模式</span></li>
         <li><b>实时</b><span>对局同步</span></li>
@@ -373,10 +373,10 @@ h1, h2, h3, p { margin: 0; }
   <div class="wrap">
     <div class="sec-head">
       <div>
-        <div class="eyebrow red">NINE GAMES</div>
+        <div class="eyebrow red">FIFTEEN GAMES</div>
         <h2>选一种棋，开始对弈</h2>
       </div>
-      <p>九种棋都按完整规则实现：合法走子校验、胜负与和棋判定、AI 对弈与提示。可以创建房间邀好友，也可以人机练习或同屏双人。</p>
+      <p>十五种棋都按完整规则实现：合法走子校验、胜负与和棋判定、AI 对弈与提示，对局中随时可点「查看规则」。可以创建房间邀好友，也可以人机练习或同屏双人。</p>
     </div>
     <div class="game-grid">
       <article class="game-card">
@@ -449,6 +449,54 @@ h1, h2, h3, p { margin: 0; }
           <div class="game-title"><h3>中国跳棋</h3><span>CHINESE CHECKERS</span></div>
           <p>六角星 121 格，红先；走一步或连续跳子，先把十枚棋子全部送进对面营地者胜。</p>
           <div class="chips"><span>六角星</span><span>红先</span><span>连跳</span></div>
+        </div>
+      </article>
+      <article class="game-card">
+        <div class="game-pic"><img src="assets/junqi.jpg" width="1440" height="900" loading="lazy" alt="中国军棋对局界面"></div>
+        <div class="game-body">
+          <div class="game-title"><h3>中国军棋</h3><span>JUNQI</span></div>
+          <p>5×12 棋盘，红先明棋；司令军长逐级相吃，工兵铁路可拐弯、能挖雷，炸弹同归于尽，夺旗即胜。</p>
+          <div class="chips"><span>5×12</span><span>红先</span><span>夺旗 / 明棋</span></div>
+        </div>
+      </article>
+      <article class="game-card">
+        <div class="game-pic"><img src="assets/feixingqi.jpg" width="1440" height="900" loading="lazy" alt="飞行棋对局界面"></div>
+        <div class="game-body">
+          <div class="game-title"><h3>飞行棋</h3><span>AERO CHESS</span></div>
+          <p>双人各四机，红先；掷 6 起飞、掷 6 再掷，绕 52 格航线前进，落点撞机击落回停机坪，四机先到终点者胜。</p>
+          <div class="chips"><span>2 人</span><span>红先</span><span>掷骰 / 击落</span></div>
+        </div>
+      </article>
+      <article class="game-card">
+        <div class="game-pic"><img src="assets/ninemens.jpg" width="1440" height="900" loading="lazy" alt="九子棋对局界面"></div>
+        <div class="game-body">
+          <div class="game-title"><h3>九子棋</h3><span>NINE MEN'S MORRIS</span></div>
+          <p>三层方环 24 棋位，红先；轮流摆子各 9 枚后再行子，三子成线成磨坊即可吃子，三子可飞。</p>
+          <div class="chips"><span>24 棋位</span><span>红先</span><span>成三吃子</span></div>
+        </div>
+      </article>
+      <article class="game-card">
+        <div class="game-pic"><img src="assets/mancala.jpg" width="1440" height="900" loading="lazy" alt="播棋对局界面"></div>
+        <div class="game-body">
+          <div class="game-title"><h3>播棋</h3><span>MANCALA</span></div>
+          <p>两行十二坑四十八颗宝石，红先；抓一把沿环播撒，进己仓可连走、落空坑收对面一坑，仓中子多者胜。</p>
+          <div class="chips"><span>2×6 坑</span><span>红先</span><span>收子 / 连走</span></div>
+        </div>
+      </article>
+      <article class="game-card">
+        <div class="game-pic"><img src="assets/dots.jpg" width="1440" height="900" loading="lazy" alt="点格棋对局界面"></div>
+        <div class="game-body">
+          <div class="game-title"><h3>点格棋</h3><span>DOTS &amp; BOXES</span></div>
+          <p>5×5 个点围成 4×4 方格共 40 条边，红先；轮流连线，围完方格第四条边者占地并继续，占格多者胜。</p>
+          <div class="chips"><span>4×4 格</span><span>红先</span><span>围格得分</span></div>
+        </div>
+      </article>
+      <article class="game-card">
+        <div class="game-pic"><img src="assets/tictactoe.jpg" width="1440" height="900" loading="lazy" alt="井字棋对局界面"></div>
+        <div class="game-body">
+          <div class="game-title"><h3>井字棋</h3><span>TIC-TAC-TOE</span></div>
+          <p>3×3 入门经典，红先黑后；横、竖、斜先连成三子者胜，下满无三连判和。</p>
+          <div class="chips"><span>3×3</span><span>红先</span><span>三连即胜</span></div>
         </div>
       </article>
     </div>

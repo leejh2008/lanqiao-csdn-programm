@@ -136,6 +136,116 @@ function previewSvg(id) {
       <g>${dots}</g>${blacks}${reds}${mids}
     </svg>`;
   }
+  if (id === 'junqi') {
+    let g = '';
+    const cols = [52, 76, 100, 124, 148], rows = [17, 35, 53, 71, 89, 107];
+    for (const x of cols) g += `<line x1="${x}" y1="13" x2="${x}" y2="113"/>`;
+    for (const y of rows) g += `<line x1="46" y1="${y}" x2="154" y2="${y}"/>`;
+    const tok = (x, y, red, ch) => `<circle cx="${x}" cy="${y}" r="9.2" fill="#f8edd2" stroke="${red ? '#b02a1e' : '#263246'}" stroke-width="1.4"/><text x="${x}" y="${y + 3.2}" text-anchor="middle" font-size="8.6" font-weight="bold" fill="${red ? '#a8281c' : '#202c3e'}" font-family="KaiTi,serif">${ch}</text>`;
+    return `<svg viewBox="0 0 240 132" preserveAspectRatio="xMidYMid meet">
+      <rect x="0" y="0" width="240" height="132" fill="#ecd9ae"/>
+      <g stroke="rgba(76,48,20,.55)" stroke-width="2"><line x1="52" y1="35" x2="148" y2="35"/><line x1="52" y1="89" x2="148" y2="89"/></g>
+      <g stroke="rgba(92,54,20,.32)" stroke-width="1">${g}</g>
+      ${tok(52, 17, false, '军')}${tok(100, 17, false, '雷')}${tok(124, 53, false, '师')}
+      ${tok(52, 89, true, '司')}${tok(76, 107, true, '师')}${tok(124, 107, true, '旗')}${tok(124, 71, true, '工')}
+    </svg>`;
+  }
+  if (id === 'feixingqi') {
+    let dots = '';
+    const cx = 120, cy = 66, rx = 92, ry = 44;
+    for (let k = 0; k < 20; k++) {
+      const a = k / 20 * Math.PI * 2;
+      const x = cx + Math.cos(a) * rx, y = cy + Math.sin(a) * ry;
+      dots += `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="3.7" fill="${k % 4 === 0 ? 'rgba(190,58,46,.4)' : (k % 4 === 2 ? 'rgba(46,66,108,.36)' : 'rgba(255,252,240,.92)')}" stroke="rgba(120,90,48,.42)" stroke-width=".7"/>`;
+    }
+    return `<svg viewBox="0 0 240 132" preserveAspectRatio="xMidYMid meet">
+      <rect width="240" height="132" fill="#f3e6cc"/>
+      ${dots}
+      <circle cx="${cx}" cy="${cy}" r="17" fill="rgba(255,250,238,.92)" stroke="rgba(150,110,60,.6)"/>
+      <rect x="108" y="54" width="24" height="24" rx="5" fill="#fffaf0" stroke="rgba(150,110,60,.8)"/>
+      <text x="120" y="72" text-anchor="middle" font-size="17" font-weight="bold" fill="#3a2a16" font-family="Arial,sans-serif">6</text>
+      <circle cx="44" cy="62" r="6.6" fill="#d84433" stroke="#fff6e0" stroke-width="1.4"/>
+      <circle cx="84" cy="30" r="6.6" fill="#d84433" stroke="#fff6e0" stroke-width="1.4"/>
+      <circle cx="182" cy="84" r="6.6" fill="#3f5273" stroke="#fff6e0" stroke-width="1.4"/>
+      <circle cx="152" cy="102" r="6.6" fill="#3f5273" stroke="#fff6e0" stroke-width="1.4"/>
+    </svg>`;
+  }
+  if (id === 'ninemens') {
+    const x0 = 72, y0 = 15, side = 102;
+    let rects = '';
+    for (let k = 0; k < 3; k++) {
+      const d = k * side / 6;
+      rects += `<rect x="${x0 + d}" y="${y0 + d}" width="${side - 2 * d}" height="${side - 2 * d}" fill="none" stroke="rgba(92,60,24,.75)" stroke-width="2"/>`;
+    }
+    const p = (fx, fy) => [x0 + fx * side, y0 + fy * side];
+    const stone = (fx, fy, col) => { const [x, y] = p(fx, fy); return `<circle cx="${x}" cy="${y}" r="6.6" fill="${col === 'r' ? 'url(#nmr)' : 'url(#nmb)'}" stroke="rgba(0,0,0,.25)" stroke-width=".6"/>`; };
+    return `<svg viewBox="0 0 240 132" preserveAspectRatio="xMidYMid meet">
+      <defs>
+        <radialGradient id="nmr" cx="35%" cy="32%" r="70%"><stop offset="0" stop-color="#ffb3a3"/><stop offset=".5" stop-color="#d63c2b"/><stop offset="1" stop-color="#7e150d"/></radialGradient>
+        <radialGradient id="nmb" cx="35%" cy="32%" r="70%"><stop offset="0" stop-color="#93a0b6"/><stop offset=".5" stop-color="#313c4e"/><stop offset="1" stop-color="#0b1018"/></radialGradient>
+      </defs>
+      <rect width="240" height="132" fill="#efe0bf"/>
+      ${rects}
+      <g stroke="rgba(92,60,24,.75)" stroke-width="2"><line x1="123" y1="${y0}" x2="123" y2="${y0 + side}"/><line x1="${x0}" y1="${y0 + side / 2}" x2="${x0 + side}" y2="${y0 + side / 2}"/></g>
+      ${stone(0, 0, 'r')}${stone(0.5, 0, 'r')}${stone(1, 0, 'r')}
+      ${stone(0.5, 0.5, 'r')}${stone(0.333, 0.333, 'b')}${stone(1, 0.5, 'b')}
+      ${stone(0.5, 1, 'b')}${stone(0.667, 0.667, 'b')}${stone(1, 1, 'r')}
+    </svg>`;
+  }
+  if (id === 'mancala') {
+    let pits = '', stones = '';
+    const cols = [50, 73, 96, 119, 142, 165];
+    for (const x of cols) {
+      for (const y of [42, 90]) pits += `<ellipse cx="${x}" cy="${y}" rx="9.4" ry="12.4" fill="#57341b" stroke="rgba(255,224,170,.35)" stroke-width="1"/>`;
+    }
+    pits += `<ellipse cx="30" cy="66" rx="11" ry="30" fill="#4d2d17" stroke="rgba(255,224,170,.35)" stroke-width="1"/>`;
+    pits += `<ellipse cx="210" cy="66" rx="11" ry="30" fill="#4d2d17" stroke="rgba(255,224,170,.35)" stroke-width="1"/>`;
+    const dot = (x, y, g) => `<circle cx="${x}" cy="${y}" r="2.7" fill="${g ? '#ecc057' : '#6fb6e8'}" stroke="rgba(0,0,0,.2)" stroke-width=".4"/>`;
+    cols.forEach((x, i) => {
+      for (let k = 0; k < 4; k++) stones += dot(x - 3.2 + (k % 2) * 5.6, 42 - 3.4 + Math.floor(k / 2) * 5.8, i % 2 === 0);
+      for (let k = 0; k < 5; k++) stones += dot(x - 4 + (k % 3) * 4, 88 - 2 + Math.floor(k / 3) * 4.6, i % 2 === 1);
+    });
+    for (let k = 0; k < 7; k++) stones += dot(30, 44 + k * 7, false);
+    for (let k = 0; k < 4; k++) stones += dot(210, 54 + k * 8, true);
+    return `<svg viewBox="0 0 240 132" preserveAspectRatio="xMidYMid meet">
+      <rect width="240" height="132" fill="#6e4422"/>
+      ${pits}${stones}
+    </svg>`;
+  }
+  if (id === 'dots') {
+    const x0 = 52, y0 = 16, gap = 34;
+    let grid = '', lines = '', boxes = '';
+    for (let r = 0; r < 5; r++) for (let c = 0; c < 5; c++) grid += `<circle cx="${x0 + c * gap}" cy="${y0 + r * gap}" r="3.4" fill="#4a3218"/>`;
+    const L = (a, b, c, d, col, w, dash) => `<line x1="${a}" y1="${b}" x2="${c}" y2="${d}" stroke="${col}" stroke-width="${w}" stroke-linecap="round"${dash ? ' stroke-dasharray="5 4"' : ''}/>`;
+    boxes += `<rect x="${x0 + gap}" y="${y0}" width="${gap}" height="${gap}" fill="rgba(196,58,44,.28)"/>`;
+    boxes += `<text x="${x0 + gap * 1.5}" y="${y0 + gap * 0.5 + 5}" text-anchor="middle" font-size="14" fill="rgba(150,36,24,.8)" font-family="KaiTi,serif">红</text>`;
+    lines += L(x0 + gap, y0, x0 + 2 * gap, y0, '#46301c', 3.4);
+    lines += L(x0 + gap, y0, x0 + gap, y0 + gap, '#46301c', 3.4);
+    lines += L(x0 + gap, y0 + gap, x0 + 2 * gap, y0 + gap, '#46301c', 3.4);
+    lines += L(x0 + 2 * gap, y0, x0 + 2 * gap, y0 + gap, '#e0a83c', 3.4);
+    lines += L(x0 + 2 * gap, y0 + gap, x0 + 3 * gap, y0 + gap, '#46301c', 3.4);
+    lines += L(x0 + 3 * gap, y0, x0 + 3 * gap, y0 + gap, '#46301c', 3.4);
+    lines += L(x0 + gap, y0 + 2 * gap, x0 + 2 * gap, y0 + 2 * gap, '#c9352a', 3, true);
+    return `<svg viewBox="0 0 240 132" preserveAspectRatio="xMidYMid meet">
+      <rect width="240" height="132" fill="#f3e8d0"/>
+      ${boxes}${lines}${grid}
+    </svg>`;
+  }
+  if (id === 'tictactoe') {
+    const ox = 66, oy = 8, s = 39;
+    let g = '';
+    for (let i = 1; i < 3; i++) {
+      g += `<line x1="${ox + i * s}" y1="${oy}" x2="${ox + i * s}" y2="${oy + 3 * s}"/>`;
+      g += `<line x1="${ox}" y1="${oy + i * s}" x2="${ox + 3 * s}" y2="${oy + i * s}"/>`;
+    }
+    const X = (r, c) => { const x = ox + (c + 0.5) * s, y = oy + (r + 0.5) * s, d = 11; return `<path d="M${x - d} ${y - d}L${x + d} ${y + d}M${x + d} ${y - d}L${x - d} ${y + d}" stroke="#c0392b" stroke-width="6" stroke-linecap="round"/>`; };
+    const O = (r, c) => { const x = ox + (c + 0.5) * s, y = oy + (r + 0.5) * s; return `<circle cx="${x}" cy="${y}" r="12" fill="none" stroke="#2c3542" stroke-width="6"/>`; };
+    return `<svg viewBox="0 0 240 132" preserveAspectRatio="xMidYMid meet">
+      <rect width="240" height="132" fill="#f2e4c4"/>
+      <g stroke="rgba(84,52,20,.82)" stroke-width="3.4" stroke-linecap="round">${g}</g>
+      ${X(0, 0)}${O(0, 1)}${X(0, 2)}${O(1, 1)}${X(1, 0)}${O(2, 1)}${X(2, 2)}
+    </svg>`;
+  }
   // draughts
   let sq = '';
   const cell = 32;
@@ -167,7 +277,7 @@ function gameCardsHtml() {
 }
 
 export function renderHome(root, navigate) {
-  document.title = '棋子世界 · 九种棋在线对弈';
+  document.title = '棋子世界 · 十五种棋在线对弈';
   root.innerHTML = `
   <nav class="site-nav">
     <div class="nav-inner">
@@ -175,7 +285,7 @@ export function renderHome(root, navigate) {
         <div class="seal">棋</div>
         <div>
           <div class="brand-name">棋子世界</div>
-          <div class="brand-sub">NINE REALMS OF CHESS</div>
+          <div class="brand-sub">FIFTEEN REALMS OF CHESS</div>
         </div>
       </a>
       <div class="nav-actions">
@@ -186,7 +296,7 @@ export function renderHome(root, navigate) {
   </nav>
 
   <aside class="side-dock" aria-label="页面导航">
-    <button type="button" class="dock-item" data-scroll="games"><i>棋</i><span>九种棋</span></button>
+    <button type="button" class="dock-item" data-scroll="games"><i>棋</i><span>十五种棋</span></button>
     <button type="button" class="dock-item" data-scroll="how"><i>卷</i><span>玩法</span></button>
     <a class="dock-item" href="https://github.com/leejh2008/lanqiao-csdn-programm" target="_blank" rel="noopener"><i>源</i><span>源码</span></a>
   </aside>
@@ -194,15 +304,15 @@ export function renderHome(root, navigate) {
   <header class="hero">
     <div class="hero-inner">
       <div class="hero-copy">
-        <div class="eyebrow rise">五子棋 · 中国象棋 · 国际象棋 · 围棋 · 国际跳棋</div>
+        <div class="eyebrow rise">五子棋 · 象棋 · 围棋 · 军棋 · 飞行棋 · 九子棋 · 播棋 …</div>
         <h1 class="rise rise-1">棋子<em>世界</em></h1>
-        <p class="hero-sub rise rise-2">一方棋盘，九种棋。与好友实时在线对弈，或与 AI 切磋；每一步都有计时，需要时还能请求提示，让对局更从容。</p>
+        <p class="hero-sub rise rise-2">一方棋盘，十五种棋。与好友实时在线对弈，或与 AI 切磋；每一步都有计时，需要时还能请求提示，让对局更从容。</p>
         <div class="hero-actions rise rise-3">
           <button type="button" class="btn btn-gold btn-lg" data-scroll="games">开始对弈</button>
           <button type="button" class="btn btn-ghost btn-lg" data-join>加入房间</button>
         </div>
         <div class="hero-stats rise rise-3">
-          <div class="hero-stat"><b>5</b><span>种棋</span></div>
+          <div class="hero-stat"><b>15</b><span>种棋</span></div>
           <div class="hero-stat"><b>3</b><span>种模式</span></div>
           <div class="hero-stat"><b>3</b><span>档 AI</span></div>
           <div class="hero-stat"><b>实时</b><span>对局同步</span></div>
@@ -229,7 +339,7 @@ export function renderHome(root, navigate) {
     <section class="section" id="games">
       <div class="section-head">
         <div>
-          <span class="eyebrow-dark">NINE GAMES</span>
+          <span class="eyebrow-dark">FIFTEEN GAMES</span>
           <h2>选一种棋，开始对弈</h2>
         </div>
         <p>点击棋种即可开局，联网对战、人机对战、同屏双人都支持。</p>
@@ -250,7 +360,7 @@ export function renderHome(root, navigate) {
           <div class="how-num">壹</div>
           <div class="how-icon">棋</div>
           <h4>选择棋种与模式</h4>
-          <p>九种棋任选其一：邀请好友联网对弈、与 AI 过招，或同屏轮流落子。</p>
+          <p>十五种棋任选其一：邀请好友联网对弈、与 AI 过招，或同屏轮流落子。</p>
         </div>
         <div class="how-card">
           <div class="how-num">贰</div>
@@ -280,7 +390,7 @@ export function renderHome(root, navigate) {
         <div class="seal">棋</div>
         <div>
           <div class="brand-name">棋子世界</div>
-          <div class="brand-sub" style="color:rgba(246,240,226,.55)">九种棋在线对弈</div>
+          <div class="brand-sub" style="color:rgba(246,240,226,.55)">十五种棋在线对弈</div>
         </div>
       </div>
       <div class="footer-note">

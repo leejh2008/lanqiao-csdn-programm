@@ -260,6 +260,12 @@ a { color: inherit; text-decoration: none; }
 .gp-connect4 { background: linear-gradient(140deg, #2e4d7d, #1b3054); }
 .gp-doushouqi { background: linear-gradient(140deg, #ead9b0, #d5ba84); }
 .gp-cncheckers { background: linear-gradient(140deg, #e9d3a6, #d2b27a); }
+.gp-junqi { background: linear-gradient(140deg, #eedcb2, #d9bf8a); }
+.gp-feixingqi { background: linear-gradient(140deg, #f3e6cc, #e2cda2); }
+.gp-ninemens { background: linear-gradient(140deg, #efe0bf, #dcc592); }
+.gp-mancala { background: linear-gradient(140deg, #7d4f2b, #5a3618); }
+.gp-dots { background: linear-gradient(140deg, #f8f1e0, #eadcbd); }
+.gp-tictactoe { background: linear-gradient(140deg, #f6ecd4, #e7d4ac); }
 .game-card h3 { font-family: var(--font-display); font-size: 25px; font-weight: 700; margin: 0; letter-spacing: 1px; }
 .game-card .en { font-family: var(--font-sans); font-size: 10px; letter-spacing: 2.5px; color: var(--muted); margin-top: 3px; }
 .game-card .desc { font-size: 13px; line-height: 1.7; color: var(--ink-2); margin: 10px 0 12px; flex: 1; }
@@ -560,6 +566,19 @@ a { color: inherit; text-decoration: none; }
 .history-list li.latest { color: var(--vermilion); font-weight: 600; }
 .history-empty { font-family: var(--font-sans); font-size: 12.5px; color: var(--muted); padding: 8px 2px; }
 .rules-note { font-family: var(--font-sans); font-size: 11.5px; line-height: 1.75; color: var(--muted); margin-top: 10px; }
+.rules-open {
+  display: block; width: 100%; margin-top: 12px; padding: 11px 14px;
+  border-radius: 12px; border: 1px dashed rgba(150, 110, 60, .55);
+  background: rgba(255, 250, 238, .6); color: #6b4a22;
+  font-family: var(--font-sans); font-size: 13px; font-weight: 600; cursor: pointer;
+  transition: background .18s ease, border-color .18s ease, transform .12s ease;
+}
+.rules-open:hover { background: #fbf3e0; border-color: #b8863c; transform: translateY(-1px); }
+.rules-modal { max-width: 520px; }
+.rules-tags { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0 4px; }
+.rules-list { margin: 10px 0 0; padding-left: 20px; font-family: var(--font-sans); font-size: 13.5px; line-height: 1.9; color: #4b3a24; }
+.rules-list li { margin-bottom: 4px; }
+.rules-list li::marker { color: #b23a2e; font-weight: 700; }
 
 /* ============ 提示气泡 ============ */
 #toast-root {

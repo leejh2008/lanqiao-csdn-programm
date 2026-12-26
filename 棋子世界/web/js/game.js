@@ -19,7 +19,8 @@ function fmtClock(ms) {
 }
 
 // 吃子记录相关：能产生吃子的棋种、棋子到字符的映射
-const CAPTURE_GAMES = ['xiangqi', 'chess', 'draughts', 'go', 'doushouqi'];
+const CAPTURE_GAMES = ['xiangqi', 'chess', 'draughts', 'go', 'doushouqi', 'junqi'];
+const JQ_CHAR = { S: '司', J: '军', Z: '师', L: '旅', T: '团', Y: '营', N: '连', P: '排', G: '工', B: '炸', D: '雷', Q: '旗' };
 const DS_CHAR = { 1: '鼠', 2: '猫', 3: '狗', 4: '狼', 5: '豹', 6: '虎', 7: '狮', 8: '象' };
 const XQ_CHAR = { K: ['帅', '将'], A: ['仕', '士'], B: ['相', '象'], N: ['马', '马'], R: ['车', '车'], C: ['炮', '炮'], P: ['兵', '卒'] };
 const CHESS_CHAR = { K: '♚', Q: '♛', R: '♜', B: '♝', N: '♞', P: '♟' };
@@ -179,7 +180,7 @@ function startRoom(root, code, session, navigate) {
         <div class="panel-card">
           <div class="panel-title">对局操作</div>
           <div class="actions-grid" id="actions"></div>
-          <div class="rules-note">${escapeHtml(g.rules)}</div>
+          <button type="button" class="rules-open" id="rules-open">📖 查看游戏规则</button>
         </div>
         ${CAPTURE_GAMES.includes(gameId) ? `
         <div class="panel-card captures-card" id="captures-card">
@@ -227,7 +228,7 @@ function startRoom(root, code, session, navigate) {
   const musicBox = mountMusic(root);
 
   // 棋盘大小：滑块 / 加减按钮调整，记忆到本地
-  const DEFAULT_BOARD = gameId === 'xiangqi' ? 540 : (gameId === 'doushouqi' ? 500 : 600);
+  const DEFAULT_BOARD = gameId === 'xiangqi' ? 540 : (gameId === 'doushouqi' ? 500 : (gameId === 'junqi' ? 440 : (gameId === 'tictactoe' ? 480 : (gameId === 'ninemens' ? 540 : 600))));
   let boardSize = DEFAULT_BOARD;
   try {
     const saved = parseInt(localStorage.getItem('qz_board_size') || '', 10);
@@ -343,13 +344,32 @@ function startRoom(root, code, session, navigate) {
   }
 
   $('btn-back').addEventListener('click', () => navigate('#/'));
+  $('rules-open').addEventListener('click', openRules);
   $('g-mode').textContent = modeLabel(session.mode || 'online') + (session.mode === 'ai' && snap && snap.ai ? ' · ' + levelLabel(snap.ai.level) : '');
 
   // 顶部右侧：房间码 + 邀请对局（公网地址默认不展示，只在弹窗里给出）
   const topRight = $('top-right');
   if ((session.mode || 'online') === 'online') {
-    topRight.innerHTML = `<span class="room-code">房间码 <b>${escapeHtml(code)}</b></span><button class="mini-btn solid" id="btn-invite">邀请对局</button>`;
+    topRight.innerHTML = `<button class="mini-btn" id="btn-rules">查看规则</button><span class="room-code">房间码 <b>${escapeHtml(code)}</b></span><button class="mini-btn solid" id="btn-invite">邀请对局</button>`;
     $('btn-invite').addEventListener('click', openInvite);
+  } else {
+    topRight.innerHTML = `<button class="mini-btn" id="btn-rules">查看规则</button>`;
+  }
+  $('btn-rules').addEventListener('click', openRules);
+
+  function openRules() {
+    const items = String(g.rules || '').split(/[；;]/).map((t) => t.trim()).filter(Boolean);
+    const modal = openModal(`
+      <div class="modal-card rules-modal">
+        <button class="modal-close" aria-label="关闭">×</button>
+        <div class="modal-eyebrow">${escapeHtml(g.en || '')} · 游戏规则</div>
+        <h3 class="modal-title">${escapeHtml(g.name)}</h3>
+        <p class="modal-desc">${escapeHtml(g.desc || '')}</p>
+        <div class="rules-tags">${(g.tags || []).map((t) => `<span class="tag">${escapeHtml(t)}</span>`).join('')}</div>
+        <ol class="rules-list">${items.map((t) => `<li>${escapeHtml(t)}</li>`).join('')}</ol>
+        <div class="modal-actions" style="margin-top:14px"><button class="btn btn-primary" data-act="ok">知道了</button></div>
+      </div>`);
+    modal.querySelector('[data-act="ok"]').addEventListener('click', closeModal);
   }
 
   function openInvite() {
@@ -489,6 +509,10 @@ function startRoom(root, code, session, navigate) {
       body = DS_CHAR[parseInt(c.piece.charAt(1), 10)] || '?';
     } else if (gameId === 'go') {
       cls += ' go ' + (c.color === 'b' ? 'go-black' : 'go-white');
+    } else if (gameId === 'junqi') {
+      const col = c.piece.charAt(0);
+      cls += ' ds ' + (col === 'r' ? 'ds-red' : 'ds-dark');
+      body = JQ_CHAR[c.piece.charAt(1)] || '?';
     }
     if (latest) cls += ' latest';
     return `<span class="${cls}">${body}</span>`;
@@ -629,6 +653,25 @@ function startRoom(root, code, session, navigate) {
     return '';
   }
 
+  function stateExtra() {
+    const st = snap.state;
+    if (gameId === 'feixingqi') {
+      if (snap.status !== 'playing') return '';
+      if (st.dice > 0) return colorLabel(st.turn) + ' 掷出 ' + st.dice + ' 点，选择飞机';
+      return colorLabel(st.turn) + ' 待掷骰子';
+    }
+    if (gameId === 'ninemens') {
+      if (snap.status !== 'playing') return '';
+      if (st.remove) return '成三吃子：吃掉对方一子';
+      if (st.phase === 'place') return '摆子阶段 红 ' + st.placed.r + ' / 黑 ' + st.placed.b;
+      if (st.phase === 'fly') return '三子可飞';
+      return '';
+    }
+    if (gameId === 'dots') return '占格 红 ' + st.score.r + ' : ' + st.score.b + ' 黑';
+    if (gameId === 'mancala') return '红仓 ' + st.store.r + ' · 黑仓 ' + st.store.b;
+    return '';
+  }
+
   function renderStatus() {
     const st = snap.state;
     const main = $('status-main');
@@ -669,7 +712,7 @@ function startRoom(root, code, session, navigate) {
         if (lc.count >= (lc.warnAt || 3)) lcTxt += '（再长将 ' + ((lc.limit || 5) - lc.count) + ' 次判负）';
       }
       const skipTxt = st.skipped ? colorLabel(st.skipped) + '无子可下，自动跳过' : '';
-      const notes = [checkTxt, lcTxt, skipTxt].filter(Boolean).join(' · ');
+      const notes = [checkTxt, lcTxt, skipTxt, stateExtra()].filter(Boolean).join(' · ');
       if (snap.mode === 'online') {
         const mine = turn === myColor();
         badge.textContent = colorShort(turn);
@@ -717,6 +760,11 @@ function startRoom(root, code, session, navigate) {
     }
 
     const btns = [];
+    if (gameId === 'feixingqi' && playing) {
+      const d = st.dice || 0;
+      const canRoll = myTurn && !pending && !aiThinking && d === 0;
+      btns.push(`<button class="act-btn wide primary" data-act="roll" ${canRoll ? '' : 'disabled'}>${d > 0 ? '🎲 点数 ' + d + ' · 请点击飞机' : '🎲 掷骰子'}</button>`);
+    }
     btns.push(`<button class="act-btn primary" data-act="hint" ${!myTurn || pending ? 'disabled' : ''}>✦ 提示</button>`);
     btns.push(`<button class="act-btn" data-act="undo" ${!(playing && snap.labels.length > 0 && !pending && !aiThinking && !(snap.mode === 'ai' && !myTurn)) ? 'disabled' : ''}>↶ 悔棋</button>`);
     btns.push(`<button class="act-btn" data-act="draw" ${!(playing && !pending && !aiThinking) ? 'disabled' : ''}>⚖ 求和</button>`);
@@ -878,7 +926,42 @@ function startRoom(root, code, session, navigate) {
   // ---------- 绘制与交互 ----------
   function uiPayload() {
     let targets = [];
-    if (snap && selection) {
+    const st = snap && snap.state;
+    const out = { selected: selection, targets, hintMove: snap && snap.hint ? snap.hint.move : null, hover, flip: flipped };
+    if (!snap) return out;
+    if (gameId === 'feixingqi') {
+      const lp = [[false, false, false, false], [false, false, false, false]];
+      if (canActNow() && st.dice > 0) {
+        const ci = st.turn === 'r' ? 0 : 1;
+        for (const m of (snap.legal || [])) if (m.piece != null) lp[ci][m.piece] = true;
+      }
+      out.legalPieces = lp;
+      return out;
+    }
+    if (gameId === 'mancala') {
+      const pits = [];
+      if (canActNow()) {
+        const row = st.turn === 'r' ? 1 : 0;
+        for (let c = 0; c < 6; c++) if (st.board[row][c] > 0) pits.push([row, c]);
+      }
+      out.legalPits = pits;
+      return out;
+    }
+    if (gameId === 'ninemens') {
+      const legal = snap.legal || [];
+      if (selection && selection.from) {
+        for (const m of legal) {
+          if (!m.from || m.from[0] !== selection.from[0] || m.from[1] !== selection.from[1]) continue;
+          targets.push({ r: m.to[0], c: m.to[1] });
+        }
+      } else if (canActNow()) {
+        if (st.remove) { for (const m of legal) if (m.x != null) targets.push({ r: m.y, c: m.x, capture: true }); }
+        else if (st.phase === 'place') { for (const m of legal) targets.push({ r: m.y, c: m.x }); }
+      }
+      out.targets = targets;
+      return out;
+    }
+    if (selection) {
       const legal = snap.legal || [];
       const seen = {};
       if (gameId === 'draughts' || gameId === 'cncheckers') {
@@ -906,13 +989,8 @@ function startRoom(root, code, session, navigate) {
         }
       }
     }
-    return {
-      selected: selection,
-      targets,
-      hintMove: snap && snap.hint ? snap.hint.move : null,
-      hover,
-      flip: flipped,
-    };
+    out.targets = targets;
+    return out;
   }
 
   function draw() {
@@ -948,6 +1026,57 @@ function startRoom(root, code, session, navigate) {
       return;
     }
     const st = snap.state;
+    if (gameId === 'tictactoe') {
+      if (st.board[r][c] !== 0) return;
+      sendMove({ x: c, y: r });
+      return;
+    }
+    if (gameId === 'mancala') {
+      const row = st.turn === 'r' ? 1 : 0;
+      if (r !== row) { toast('只能选自己一行的坑', 'err'); return; }
+      if (st.board[r][c] <= 0) return;
+      sendMove({ x: c, y: r });
+      return;
+    }
+    if (gameId === 'dots') {
+      sendMove({ edge: r });
+      return;
+    }
+    if (gameId === 'ninemens') {
+      const legal = snap.legal || [];
+      if (st.remove) {
+        const m = legal.find((x) => x.x === c && x.y === r);
+        if (m) sendMove({ x: c, y: r }); else toast('这枚棋子不能吃', 'err');
+        return;
+      }
+      if (st.phase === 'place') {
+        const m = legal.find((x) => x.x === c && x.y === r);
+        if (m) sendMove({ x: c, y: r });
+        return;
+      }
+      if (selection && selection.from) {
+        const hit = legal.find((m) => m.from && m.from[0] === selection.from[0] && m.from[1] === selection.from[1] && m.to[0] === r && m.to[1] === c);
+        if (hit) { selection = null; sendMove({ from: hit.from, to: hit.to }); return; }
+        if (selection.from[0] === r && selection.from[1] === c) { selection = null; draw(); return; }
+        const again = legal.filter((m) => m.from && m.from[0] === r && m.from[1] === c);
+        if (again.length) { selection = { from: [r, c] }; draw(); return; }
+        selection = null; draw(); return;
+      }
+      const fromMoves = legal.filter((m) => m.from && m.from[0] === r && m.from[1] === c);
+      if (fromMoves.length) { selection = { from: [r, c] }; draw(); }
+      return;
+    }
+    if (gameId === 'feixingqi') {
+      if (r < 10) return;
+      const pie = r - 10, ci = Math.floor(pie / 4), pi = pie % 4;
+      const color = ci === 0 ? 'r' : 'b';
+      if (color !== st.turn) { toast('还没轮到这方走棋', 'err'); return; }
+      if (st.dice === 0) { toast('请先掷骰子', 'err'); return; }
+      const ok = (snap.legal || []).some((m) => m.piece === pi);
+      if (!ok) { toast('这架飞机现在不能移动', 'err'); return; }
+      sendMove({ piece: pi });
+      return;
+    }
     if (gameId === 'gomoku') {
       if (st.board[r][c] !== 0) return;
       sendMove({ x: c, y: r });
@@ -1127,6 +1256,8 @@ function startRoom(root, code, session, navigate) {
           else doAction({ type: 'resign' });
         },
       });
+    } else if (act === 'roll') {
+      sendMove({ roll: 1 });
     } else if (act === 'pass') {
       sendMove({ pass: true });
     } else if (act === 'restart') {

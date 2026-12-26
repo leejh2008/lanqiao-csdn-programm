@@ -72,9 +72,57 @@ export const GAMES = {
     rules: '红先黑后；每回合把一枚棋子走到相邻空位，或跳过相邻棋子落到对称空位并可连续跳；先把 10 枚棋子全部送进对面三角营地者胜；对方无子可走判负。',
     preview: 'gp-cncheckers',
   },
+  junqi: {
+    id: 'junqi', name: '中国军棋', en: 'JUNQI',
+    desc: '五列十二行军棋，司令军长逐级厮杀，工兵挖雷、炸弹同归于尽，夺旗即胜。',
+    tags: ['5×12', '红先', '夺旗 / 明棋'],
+    first: 'r', second: 'b',
+    rules: '红先黑后，双方各 25 子（明棋，全部可见）；普通格每步走一格，铁路（第 1/5/6/10 行与第 0/2/4 列，行营处断开）可沿直线滑行任意格，工兵在铁路上可拐弯；进入行营的棋子不可被攻击；进入大本营的棋子不能再移动；地雷与军旗不能移动；大吃小、同级同归于尽；炸弹与任何棋子相遇同归于尽；地雷只能由工兵挖掉，其他棋子碰雷同归于尽；夺得对方军旗即胜，对方无子可动亦胜；连续 200 半回合无吃子判和。',
+    preview: 'gp-junqi',
+  },
+  feixingqi: {
+    id: 'feixingqi', name: '飞行棋', en: 'AERO CHESS',
+    desc: '掷骰子起飞，绕 52 格航线前进，落在敌方飞机上将其击落，四机先到终点者胜。',
+    tags: ['2 人', '红先', '掷骰 / 击落'],
+    first: 'r', second: 'b',
+    rules: '红先，双方各 4 架飞机停在停机坪；每回合先掷骰子（1-6 点）：掷出 6 可让一架飞机起飞到起点，也可让在途飞机前进 6 格；掷出 6 走完后可再掷一次；飞机沿 52 格环形航线前进，走满 50 格后进入自己的 6 格归航跑道，再走满 6 格到达终点，点数超出终点时该机不能走；落在对方飞机所在的航线上可将其击落回停机坪；四架飞机全部到达终点者胜。',
+    preview: 'gp-feixingqi',
+  },
+  ninemens: {
+    id: 'ninemens', name: '九子棋', en: "NINE MEN'S MORRIS",
+    desc: '三层方环二十四个棋位，摆子成三线成磨坊即可吃子，磨光对手或困死对手者胜。',
+    tags: ['24 棋位', '红先', '成三吃子'],
+    first: 'r', second: 'b',
+    rules: '红先；开局双方轮流在 24 个棋位摆子各 9 枚；摆完后轮流沿连线走一步到相邻空位；一方只剩 3 枚棋子时可飞到任意空位；下成三子一线（磨坊）即可吃掉对方一子，对方棋子全部在磨坊内时才可拆磨坊；对方棋子不足 3 枚或无子可动者负；连续 50 回合无吃子判和。',
+    preview: 'gp-ninemens',
+  },
+  mancala: {
+    id: 'mancala', name: '播棋', en: 'MANCALA',
+    desc: '两行十二坑四十八颗宝石，抓一把沿环播撒，落进己仓可连走，落空坑可收对面一坑。',
+    tags: ['2×6 坑', '红先', '收子 / 连走'],
+    first: 'r', second: 'b',
+    rules: '红方在下方一行、黑方在上方一行，每坑开局 4 颗；红先；轮到方选自己一行的非空坑，拿起全部石子沿环形逐坑播撒（经过自己的仓时落一颗，跳过对方仓）；最后一颗落在自己仓里可再走一步；最后一颗落在自己一行的空坑、且正对面坑里有石子时，把该颗与对面一坑全部收进自己仓；一方一行全空时对局结束，剩余石子归各自仓，仓中石子多者胜。',
+    preview: 'gp-mancala',
+  },
+  dots: {
+    id: 'dots', name: '点格棋', en: 'DOTS & BOXES',
+    desc: '四乘四方格四十条边，轮流连线，谁把方格第四条边画完谁占地，占格多者胜。',
+    tags: ['4×4 格', '红先', '围格得分'],
+    first: 'r', second: 'b',
+    rules: '红先；5×5 个点围成 4×4 个方格，共 40 条边；双方轮流在相邻两点之间画一条边；谁把某个方格的第四条边画完，谁就占据该格并可立即继续画；40 条边全部画完后，占格多者胜，8 : 8 和棋。',
+    preview: 'gp-dots',
+  },
+  tictactoe: {
+    id: 'tictactoe', name: '井字棋', en: 'TIC-TAC-TOE',
+    desc: '三乘三入门经典，横竖斜先连成三子者胜。',
+    tags: ['3×3', '红先', '三连即胜'],
+    first: 'r', second: 'b',
+    rules: '红先黑后；轮流在 3×3 棋盘的空格落子；横、竖、斜任意方向先连成三子者胜；棋盘下满无三连判和。',
+    preview: 'gp-tictactoe',
+  },
 };
 
-export const GAME_ORDER = ['gomoku', 'xiangqi', 'chess', 'go', 'draughts', 'reversi', 'connect4', 'doushouqi', 'cncheckers'];
+export const GAME_ORDER = ['gomoku', 'xiangqi', 'chess', 'go', 'draughts', 'reversi', 'connect4', 'doushouqi', 'cncheckers', 'junqi', 'feixingqi', 'ninemens', 'mancala', 'dots', 'tictactoe'];
 
 export function colorLabel(color) {
   if (color === 'b') return '黑方';

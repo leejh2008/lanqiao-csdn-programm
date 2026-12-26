@@ -156,7 +156,6 @@ function startRoom(root, code, session, navigate) {
         <div class="board-wrap ${gameId === 'xiangqi' ? 'xiangqi' : ''}" id="board-wrap">
           <canvas class="board-canvas" id="board"></canvas>
           <div class="check-banner hidden" id="check-banner" role="alert" aria-live="assertive">
-            <div class="check-ink" aria-hidden="true"></div>
             <div class="check-slash" aria-hidden="true"></div>
             <div class="check-word" aria-hidden="true">
               <span class="cw cw1">将</span><span class="cw cw2">军</span>
@@ -565,30 +564,54 @@ function startRoom(root, code, session, navigate) {
   }
 
   // ---------- 棋盘正中的「将军」大字提示 ----------
+  // 只在「刚被将军」时闪现 1 秒；同一局面不重复弹，退将后重置
+  const CHECK_BANNER_MS = 1000;
   let lastCheckKey = '';
+  let checkShownKey = '';
+  let checkTimer = 0;
+  function hideCheckBannerDone(key) {
+    const el = $('check-banner');
+    if (!el) return;
+    el.classList.remove('pop');
+    el.classList.add('hidden');
+    wrap.classList.remove('check-shake');
+    checkShownKey = key;
+  }
   function renderCheckBanner() {
     const el = $('check-banner');
     if (!el) return;
     const st = snap.state;
     const on = snap.status === 'playing' && !!st.check;
-    el.classList.toggle('hidden', !on);
     if (!on) {
+      // 退将 / 对局结束：清空状态，下一次将军可再次弹出
       lastCheckKey = '';
+      checkShownKey = '';
+      clearTimeout(checkTimer);
+      checkTimer = 0;
+      el.classList.remove('pop');
+      el.classList.add('hidden');
       wrap.classList.remove('check-shake');
       return;
     }
+    const key = st.check + ':' + st.turn + ':' + st.count;
+    if (key === lastCheckKey || key === checkShownKey) return;
+    lastCheckKey = key;
     // 字号跟着棋盘宽度走：约每字 26% 棋盘宽
     const w = canvas.clientWidth || wrap.clientWidth;
     el.style.setProperty('--check-size', Math.max(56, Math.round(w * 0.26)) + 'px');
-    const key = st.check + ':' + st.turn + ':' + st.count;
-    if (key === lastCheckKey) return;
-    lastCheckKey = key;
     $('check-sub').textContent = colorLabel(st.check) + '被将 · 请应将';
     el.classList.remove('pop');
+    el.classList.remove('hidden');
     wrap.classList.remove('check-shake');
     void el.offsetWidth;
     el.classList.add('pop');
     wrap.classList.add('check-shake');
+    clearTimeout(checkTimer);
+    checkTimer = setTimeout(() => {
+      checkTimer = 0;
+      lastCheckKey = '';
+      hideCheckBannerDone(key);
+    }, CHECK_BANNER_MS);
   }
 
   function showLongCheckWarn(text) {
